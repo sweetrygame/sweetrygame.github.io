@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Política de Privacidade / Privacy Policy — Sweetry</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  :root{
+    --bg1:#fff4fb;--bg2:#ffe4f2;--card:#ffffff;--ink:#4a1c38;--mut:#7d4d68;
+    --rose:#ff2d63;--blue:#0090d6;--gold:#b8860b;--green:#068b44;--bdr:#f6c6dc;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:linear-gradient(160deg,var(--bg1) 0%,var(--bg2) 60%,#fff9e6 100%) fixed;
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    line-height:1.62;
+    padding:22px 14px 44px;
+  }
+  .wrap{
+    max-width:820px;margin:0 auto;background:var(--card);
+    border:2px solid var(--bdr);border-radius:24px;padding:28px 26px;
+    box-shadow:0 16px 42px rgba(154,48,96,.12);
+  }
+  .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .brand{display:inline-flex;align-items:center;gap:8px;font-weight:900;font-size:15px;color:var(--rose)}
+  .nav{display:flex;flex-wrap:wrap;gap:8px}
+  .nav a{
+    text-decoration:none;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;
+    background:#fff4fa;border:1.5px solid var(--bdr);color:var(--ink);
+  }
+  .nav a.active{background:var(--rose);border-color:var(--rose);color:#fff}
+  h1{font-size:28px;margin:6px 0 4px;color:var(--rose)}
+  .upd{color:var(--mut);font-size:13px;margin-bottom:18px;font-weight:600}
+  .lang-jump{
+    display:inline-block;margin:0 0 18px;padding:8px 14px;border-radius:12px;
+    background:#eef9ff;border:1.5px solid #bfe6ff;color:#055c91;font-size:13.5px;font-weight:700;text-decoration:none;
+  }
+  h2{font-size:18.5px;margin:24px 0 8px;color:#b91c52;border-bottom:1px dashed var(--bdr);padding-bottom:4px}
+  p,li{font-size:15px;color:#542540}
+  ul{padding-left:20px;margin:8px 0}
+  li{margin:4px 0}
+  a{color:var(--blue);font-weight:700}
+  .box{
+    background:#effcf5;border:1.5px solid #9ae6ba;border-radius:14px;
+    padding:14px 16px;margin:14px 0;font-size:14.5px;color:#115430;
+  }
+  .warn{
+    background:#fff8ea;border:1.5px solid #ffd580;border-radius:14px;
+    padding:14px 16px;margin:14px 0;font-size:14.5px;color:#6d3f00;
+  }
+  hr{border:none;border-top:2px dashed var(--bdr);margin:34px 0}
+  footer{color:var(--mut);font-size:12.5px;text-align:center;margin-top:26px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><img src="mascot_badge_aaa.png" alt="Sweetry" style="width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(120,20,70,.22))"><span>Sweetry · DGX Solutions Corp</span></div>
+    <nav class="nav" aria-label="Legal navigation">
+      <a class="active" href="privacy.html">Privacidade / Privacy</a>
+      <a href="terms.html">Termos / Terms</a>
+      <a href="delete-account.html">Excluir Conta / Delete Account</a>
+    </nav>
+  </div>
+
+  <h1>Política de Privacidade — Sweetry</h1>
+  <div class="upd">Última atualização: 05 de dezembro de 2026 · App ID: <code>com.sweetry.app</code></div>
+  <a class="lang-jump" href="#english">🇺🇸 Read in English below ↓</a>
+
+  <p>Esta Política de Privacidade explica como <strong>DGX Solutions Corp</strong>, pessoa jurídica constituída na Flórida, Estados Unidos, sediada em <strong>Clermont, Flórida, EUA</strong> ("nós", controladora dos dados), trata dados ao utilizar o jogo <strong>Sweetry</strong> (Android e versão Web/PWA).</p>
+
+  <div class="box">
+    <strong>Resumo transparente:</strong> você pode jogar <strong>Sweetry offline sem criar conta</strong> (progresso salvo apenas no aparelho). Caso escolha ativar o <strong>Cloud Save / Ranking Global</strong>, assistir a anúncios opcionais ou fazer compras na loja, os serviços abaixo são utilizados estritamente para essas funções.
+  </div>
+
+  <h2>1. Dados salvos localmente no aparelho</h2>
+  <p>Para preservar seu progresso offline, o jogo armazena localmente no dispositivo (<code>localStorage</code> e <code>@capacitor/preferences</code>):</p>
+  <ul>
+    <li>Fase atual, estrelas, pontuação no Modo Sem-Fim, moedas, gemas, boosters, figurinhas, conquistas e missões;</li>
+    <li>Preferências de idioma, áudio (música/efeitos) e vibração;</li>
+    <li>Nome de exibição local (apelido) e avatar escolhido.</li>
+    <li>Lembretes locais opcionais (ex.: "vidas cheias", "baú pronto"): são agendados e exibidos pelo próprio aparelho, sem envio a servidores, e podem ser desativados nas configurações de notificação do Android.</li>
+  </ul>
+  <p>O Android pode incluir esses dados no backup automático da sua Conta Google, conforme as suas configurações de backup do aparelho.</p>
+
+  <h2>2. Conta, Salvamento na Nuvem e Ranking Global (Supabase)</h2>
+  <p>O login é <strong>totalmente opcional</strong>. Se você decidir conectar uma conta para sincronizar seu progresso entre aparelhos ou participar do Ranking Global, utilizamos a plataforma <strong>Supabase</strong> (autenticação e banco de dados criptografado em trânsito via HTTPS/TLS) com os seguintes provedores opcionais:</p>
+  <ul>
+    <li><strong>Google, Facebook, Apple, E-mail (código OTP)</strong> ou <strong>Convidado Anônimo</strong>;</li>
+    <li>Dados tratados na nuvem: identificador único de usuário (UUID), e-mail (quando fornecido pelo provedor/login por e-mail), apelido (<code>display_name</code>), avatar selecionado, snapshot do progresso do jogo (<code>cloud_saves</code>) e pontuações enviadas ao placar global (<code>leaderboard_scores</code>);</li>
+    <li>O Ranking Global mostra apenas contas vinculadas (Google, Facebook, Apple ou e-mail). Apelidos passam por um filtro de palavras ofensivas, e qualquer jogador pode denunciar um apelido; registramos quem denunciou, quem foi denunciado e quando, só para moderação.</li>
+    <li>Seu apelido, avatar, nível e melhor pontuação podem ficar visíveis publicamente no <strong>Ranking Global</strong> dentro do jogo. Não exibimos seu e-mail publicamente.</li>
+  </ul>
+
+  <h2>3. Anúncios e Consentimento (Google AdMob &amp; UMP)</h2>
+  <p>O jogo pode oferecer <strong>anúncios premiados opcionais</strong> (ex.: ganhar movimentos extras, recarga de vida ou dobrar recompensas) fornecidos pelo <strong>Google AdMob</strong>.</p>
+  <ul>
+    <li>O AdMob pode coletar identificadores de publicidade do dispositivo (como o Advertising ID do Android), endereço IP aproximado, diagnósticos de falha e interações com anúncios para exibição, medição de frequência e prevenção de fraude;</li>
+    <li>No Espaço Econômico Europeu, Reino Unido, Suíça e onde a lei exigir, exibimos o formulário de consentimento oficial <strong>Google UMP (User Messaging Platform)</strong>, que pode ser revisto em <strong>Configurações → Privacidade / Anúncios</strong>;</li>
+    <li>No Brasil, anúncios personalizados se baseiam no seu consentimento, que você pode retirar a qualquer momento desativando a personalização nas configurações do Android (Google → Anúncios → excluir o ID de publicidade);</li>
+    <li>Os anúncios são limitados à classificação de conteúdo <strong>PG</strong> (orientação dos pais).</li>
+  </ul>
+
+  <h2>4. Compras no Aplicativo (Google Play Billing)</h2>
+  <p>Pacotes opcionais de gemas e o Passe Premium (Passe de Temporada) são processados exclusivamente pela <strong>Google Play Store</strong> (<code>Google Play Billing</code>).</p>
+  <ul>
+    <li><strong>Nunca temos acesso</strong> a números de cartão de crédito, dados bancários ou documentos fiscais;</li>
+    <li>Para evitar fraudes e restaurar compras legítimas, validamos o token/recibo da transação com a Google Play Developer API e armazenamos o registro de recibo (<code>order_id</code>, <code>product_id</code>, <code>purchase_token</code> e data) na tabela <code>iap_receipts</code>.</li>
+    <li>Cada recibo fica vinculado a uma conta. Se você ainda não tiver conta, o jogo cria automaticamente uma conta <strong>Convidado</strong> (sem e-mail) no momento da compra; com ela o progresso também passa a ser salvo na nuvem. Você pode excluí-la a qualquer momento em Perfil → Excluir minha conta.</li>
+    <li>Compras reembolsadas ou estornadas pela Google Play são retiradas da conta (gemas e Passe Premium).</li>
+  </ul>
+
+  <h2>5. Privacidade de Crianças</h2>
+  <p><strong>Sweetry</strong> é destinado ao público geral (classificação sugerida 13+ / público geral) e <strong>não se destina a menores de 13 anos</strong> nem coleta intencionalmente dados pessoais de crianças. Se você for pai/responsável e acreditar que uma criança forneceu dados pessoais, entre em contato pelo e-mail <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> para remoção imediata.</p>
+  <p><strong>Idade e anúncios:</strong> na primeira abertura, o jogo pergunta apenas o seu <strong>ano de nascimento</strong>. Não guardamos o ano: guardamos só uma marca, no aparelho, dizendo se você é menor de 18 anos. Quem é menor de 18 (ou tem dúvida sobre a idade) vê <strong>somente anúncios não personalizados</strong>, em qualquer país, e o jogo avisa o Google AdMob que o usuário está abaixo da idade de consentimento. Quem informa menos de 13 anos não consegue jogar. A informação é fornecida por você e não é verificada; por isso, se você é responsável por um menor, acompanhe o uso do jogo.</p>
+
+  <h2>6. Exclusão de conta e dados</h2>
+  <p>Você tem o direito de acessar, corrigir ou excluir seus dados pessoais a qualquer momento:</p>
+  <ul>
+    <li><strong>Exclusão imediata no app:</strong> abra <strong>Perfil → Excluir minha conta</strong> ou <strong>Configurações → Excluir conta / dados</strong>. Isso apaga sua conta de autenticação, perfil, salvamento na nuvem, placar no ranking global e dados locais neste aparelho;</li>
+    <li><strong>Exclusão pela Web / E-mail:</strong> siga as instruções na página oficial <a href="delete-account.html">Excluir Conta e Dados</a> ou envie e-mail para <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> (prazo de resposta: até 30 dias);</li>
+    <li>Registros de compras (<code>iap_receipts</code>) são <strong>pseudonimizados</strong> na exclusão da conta (desvinculados do usuário, <code>user_id = NULL</code>; o número do pedido continua existindo na Google Play) e mantidos apenas para obrigações fiscais e antifraude pelo prazo de <strong>7 anos (padrão fiscal IRS/EUA)</strong>, sendo depois excluídos.</li>
+  </ul>
+
+  <h2>7. Bases legais (LGPD art. 7º / GDPR art. 6º)</h2>
+  <ul>
+    <li><strong>Execução de contrato</strong> (fornecer o jogo que você pediu): conta, salvamento na nuvem, ranking, entrega e restauração de compras;</li>
+    <li><strong>Consentimento</strong>: anúncios personalizados e notificações; pode ser retirado a qualquer momento;</li>
+    <li><strong>Legítimo interesse</strong>: segurança, prevenção de fraude e de trapaça no ranking, diagnóstico de falhas;</li>
+    <li><strong>Cumprimento de obrigação legal</strong>: guarda dos registros de compra.</li>
+  </ul>
+
+  <h2>8. Transferência internacional</h2>
+  <p>A <strong>DGX Solutions Corp</strong> opera a partir dos Estados Unidos e nossos provedores (Supabase Inc. e Google LLC) podem armazenar e processar dados nos Estados Unidos e em outros países onde mantêm infraestrutura. Essas transferências se apoiam nas garantias contratuais e cláusulas-padrão de proteção de dados oferecidas por esses provedores (LGPD, art. 33 / GDPR SCCs).</p>
+
+  <h2>9. Por quanto tempo guardamos</h2>
+  <ul>
+    <li>Conta, perfil, salvamento na nuvem e ranking: enquanto a conta existir; são apagados quando você a exclui;</li>
+    <li>Registros de compra: pelo prazo indicado no item 6;</li>
+    <li>Dados locais: ficam no aparelho até você apagar os dados do app ou desinstalá-lo.</li>
+  </ul>
+
+  <h2>10. Seus direitos</h2>
+  <p>Pela LGPD (art. 18) você pode pedir: confirmação de que tratamos seus dados e acesso a eles; correção; anonimização, bloqueio ou eliminação de dados desnecessários; portabilidade; eliminação dos dados tratados com base no consentimento; informação sobre com quem compartilhamos; e revogação do consentimento. Se você estiver no Espaço Econômico Europeu ou no Reino Unido, a GDPR também lhe garante os direitos de limitar o tratamento e de não ficar sujeito a decisões só automatizadas (o Sweetry não toma decisões desse tipo).</p>
+  <p><strong>Direito de oposição:</strong> você pode se opor ao tratamento feito com base em legítimo interesse (item 7). Nesse caso, paramos o tratamento, salvo se houver motivo legítimo que prevaleça, como prevenir fraude ou nos defender em um processo.</p>
+  <p><strong>Não vendemos</strong> seus dados pessoais. Para exercer qualquer direito, escreva para o canal do item 13; respondemos em até 15 dias (LGPD) ou 30 dias (GDPR) e podemos pedir que você confirme sua identidade antes. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (<a href="https://www.gov.br/anpd" target="_blank" rel="noopener">ANPD</a>) ou à autoridade de proteção de dados do seu país.</p>
+
+  <h2>11. Segurança</h2>
+  <p>Os dados enviados à nuvem trafegam criptografados (HTTPS/TLS). No banco de dados, regras de acesso por usuário fazem com que cada conta só leia e altere os próprios dados, e as chaves administrativas ficam apenas nos servidores, nunca no aplicativo. Nenhum sistema é 100% seguro; se ocorrer um incidente de segurança que possa trazer risco ou dano relevante a você, avisaremos você e as autoridades competentes, como a lei exige.</p>
+
+  <h2>12. Alterações desta Política</h2>
+  <p>Podemos atualizar esta Política. A data no topo indica a versão em vigor. Mudanças relevantes serão avisadas no jogo antes de entrarem em vigor, e, se uma mudança exigir novo consentimento, pediremos esse consentimento de novo.</p>
+
+  <h2>13. Controlador, canal do encarregado e terceiros</h2>
+  <ul>
+    <li>Google Play &amp; AdMob: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a></li>
+    <li>Supabase: <a href="https://supabase.com/privacy" target="_blank" rel="noopener">supabase.com/privacy</a></li>
+    <li>Termos de Uso do Sweetry: <a href="terms.html">terms.html</a></li>
+    <li>Controlador: <strong>DGX Solutions Corp</strong> — Clermont, Flórida, EUA</li>
+    <li>Canal de comunicação com o titular e privacidade (DPO / LGPD, art. 41): <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a></li>
+  </ul>
+
+  <hr id="english">
+
+  <h1>Privacy Policy — Sweetry (English)</h1>
+  <div class="upd">Last updated: December 5, 2026 · App ID: <code>com.sweetry.app</code></div>
+
+  <p>This Privacy Policy describes how <strong>DGX Solutions Corp</strong>, a corporation organized in Florida, USA, and based in <strong>Clermont, FL, USA</strong> ("we", "us", the data controller), handles information when you use the game <strong>Sweetry</strong> on Android or Web/PWA.</p>
+
+  <div class="box">
+    <strong>Summary:</strong> You can play <strong>Sweetry offline with no account</strong> (progress stored strictly on your device). If you opt in to Cloud Save / Global Leaderboards, rewarded video ads, or in-app purchases, the services below are used strictly to power those features.
+  </div>
+
+  <h2>1. Data stored on your device</h2>
+  <p>To keep your progress offline, the game stores the following on your device (<code>localStorage</code> and <code>@capacitor/preferences</code>):</p>
+  <ul>
+    <li>Current level, stars, Endless Mode score, coins, gems, boosters, stickers, achievements and missions;</li>
+    <li>Language, audio (music/effects) and vibration preferences;</li>
+    <li>Local nickname and chosen avatar;</li>
+    <li>Optional local reminders (e.g. "lives full", "chest ready"): scheduled and shown by your device itself, never sent to servers, and you can turn them off in Android notification settings.</li>
+  </ul>
+  <p>Android may include this data in your Google Account automatic backup, depending on your device backup settings.</p>
+
+  <h2>2. Account, Cloud Save and Global Leaderboard (Supabase)</h2>
+  <p>Signing in is <strong>completely optional</strong>. If you choose to link an account to sync progress across devices or join the Global Leaderboard, we use <strong>Supabase</strong> (authentication and database, encrypted in transit over HTTPS/TLS) with these optional providers:</p>
+  <ul>
+    <li><strong>Google, Facebook, Apple, Email (one-time code)</strong> or <strong>Anonymous Guest</strong>;</li>
+    <li>Data processed in the cloud: unique user ID (UUID), email (when given by the provider or email sign-in), nickname (<code>display_name</code>), chosen avatar, a snapshot of your game progress (<code>cloud_saves</code>) and scores sent to the leaderboard (<code>leaderboard_scores</code>);</li>
+    <li>The Global Leaderboard only shows linked accounts (Google, Facebook, Apple or email). Nicknames go through an offensive-word filter, and any player can report a nickname; we record who reported, who was reported and when, for moderation only;</li>
+    <li>Your nickname, avatar, level and best score may be publicly visible on the in-game <strong>Global Leaderboard</strong>. We never show your email publicly.</li>
+  </ul>
+
+  <h2>3. Ads and consent (Google AdMob and UMP)</h2>
+  <p>The game may offer <strong>optional rewarded ads</strong> (e.g. extra moves, a life refill or doubled rewards) provided by <strong>Google AdMob</strong>.</p>
+  <ul>
+    <li>AdMob may collect device advertising identifiers (such as the Android Advertising ID), approximate IP address, crash diagnostics and ad interactions, to show ads, measure frequency and prevent fraud;</li>
+    <li>In the European Economic Area, the UK, Switzerland and wherever the law requires, we show Google's official <strong>UMP (User Messaging Platform)</strong> consent form, which you can review in <strong>Settings → Privacy / Ads</strong>;</li>
+    <li>In Brazil, personalized ads rely on your consent, which you can withdraw at any time by turning off ad personalization in Android settings (Google → Ads → delete advertising ID);</li>
+    <li>Ads are limited to the <strong>PG</strong> (parental guidance) content rating.</li>
+  </ul>
+
+  <h2>4. In-app purchases (Google Play Billing)</h2>
+  <p>Optional gem packs and the Premium Pass (Season Pass) are processed only by the <strong>Google Play Store</strong> (<code>Google Play Billing</code>).</p>
+  <ul>
+    <li>We <strong>never have access</strong> to credit card numbers, bank details or tax documents;</li>
+    <li>To prevent fraud and restore legitimate purchases, we verify the transaction token/receipt with the Google Play Developer API and store the receipt record (<code>order_id</code>, <code>product_id</code>, <code>purchase_token</code> and date) in the <code>iap_receipts</code> table;</li>
+    <li>Each receipt is linked to an account. If you don't have one yet, the game automatically creates a <strong>Guest</strong> account (no email) at the time of purchase, and your progress is then also saved in the cloud. You can delete it at any time in Profile → Delete my account;</li>
+    <li>Purchases refunded or charged back through Google Play are removed from the account (gems and Premium Pass).</li>
+  </ul>
+
+  <h2>5. Children's privacy</h2>
+  <p><strong>Sweetry</strong> is meant for a general audience aged 13 and over and <strong>is not directed at children under 13</strong>. We do not knowingly collect personal data from children. If you are a parent or guardian and believe a child has given us personal data, email <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> and we will delete it promptly.</p>
+  <p><strong>Age and ads:</strong> on first launch, the game asks only for your <strong>year of birth</strong>. We do not store the year: we store only a flag on your device saying whether you are under 18. Anyone under 18 (or in doubt about their age) sees <strong>only non-personalized ads</strong>, in every country, and the game tells Google AdMob that the user is below the age of consent. Anyone who enters an age under 13 cannot play. The information is given by you and is not verified, so if you are responsible for a minor, please supervise how the game is used.</p>
+
+  <h2>6. Account and data deletion</h2>
+  <p>You can access, correct or delete your personal data at any time:</p>
+  <ul>
+    <li><strong>Instant in-app deletion:</strong> open <strong>Profile → Delete my account</strong> or <strong>Settings → Delete account / data</strong>. This deletes your sign-in account, profile, cloud save, leaderboard scores and the local data on this device;</li>
+    <li><strong>Web / email deletion:</strong> follow the instructions on the <a href="delete-account.html">Account Deletion</a> page or email <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> (answered within 30 days);</li>
+    <li>Purchase records (<code>iap_receipts</code>) are <strong>pseudonymized</strong> when the account is deleted (unlinked from you, <code>user_id = NULL</code>; the order number still exists at Google Play) and kept only for tax and anti-fraud duties for <strong>7 years (US/IRS tax standard)</strong>, then deleted.</li>
+  </ul>
+
+  <h2>7. Legal bases (GDPR art. 6 / LGPD art. 7)</h2>
+  <ul>
+    <li><strong>Contract</strong> (providing the game you asked for): account, cloud save, leaderboard, delivery and restoration of purchases;</li>
+    <li><strong>Consent</strong>: personalized ads and notifications; you can withdraw it at any time;</li>
+    <li><strong>Legitimate interest</strong>: security, fraud and leaderboard-cheating prevention, crash diagnostics;</li>
+    <li><strong>Legal obligation</strong>: keeping purchase records.</li>
+  </ul>
+
+  <h2>8. International transfers</h2>
+  <p><strong>DGX Solutions Corp</strong> operates from the United States, and our providers (Supabase Inc. and Google LLC) may store and process data in the United States and other countries where they have infrastructure. These transfers rely on the contractual safeguards and standard data-protection clauses offered by those providers (GDPR Standard Contractual Clauses / LGPD art. 33).</p>
+
+  <h2>9. How long we keep data</h2>
+  <ul>
+    <li>Account, profile, cloud save and leaderboard: while the account exists; deleted when you delete it;</li>
+    <li>Purchase records: for the period stated in section 6;</li>
+    <li>Local data: stays on your device until you clear the app's data or uninstall it.</li>
+  </ul>
+
+  <h2>10. Your rights</h2>
+  <p>Depending on where you live (for example under the GDPR, the LGPD or US state privacy laws), you may ask us to: confirm whether we process your data and give you access to it; correct it; delete it; restrict its processing; give you a portable copy; tell you who we share it with; and withdraw your consent. Sweetry makes no decisions about you based solely on automated processing.</p>
+  <p><strong>Right to object:</strong> you can object to processing based on legitimate interest (section 7). We will then stop, unless there is an overriding legitimate reason, such as preventing fraud or defending a legal claim.</p>
+  <p>We <strong>do not sell</strong> your personal data. To exercise any right, write to the contact in section 13; we answer within 30 days and may ask you to confirm your identity first. You may also complain to your local data protection authority (in Brazil, the <a href="https://www.gov.br/anpd" target="_blank" rel="noopener">ANPD</a>).</p>
+
+  <h2>11. Security</h2>
+  <p>Data sent to the cloud is encrypted in transit (HTTPS/TLS). In the database, per-user access rules ensure each account can only read and change its own data, and administrative keys are kept only on servers, never in the app. No system is 100% secure; if a security incident may create a significant risk or harm to you, we will notify you and the relevant authorities as the law requires.</p>
+
+  <h2>12. Changes to this Policy</h2>
+  <p>We may update this Policy. The date at the top shows the current version. We will announce material changes in the game before they take effect, and if a change requires new consent, we will ask for it again.</p>
+
+  <h2>13. Controller, contact and third parties</h2>
+  <ul>
+    <li>Google Play &amp; AdMob: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a></li>
+    <li>Supabase: <a href="https://supabase.com/privacy" target="_blank" rel="noopener">supabase.com/privacy</a></li>
+    <li>Sweetry Terms of Use: <a href="terms.html">terms.html</a></li>
+    <li>Controller: <strong>DGX Solutions Corp</strong> — Clermont, FL, USA</li>
+    <li>Privacy contact (data protection officer / LGPD art. 41): <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a></li>
+  </ul>
+
+  <footer>© 2026 DGX Solutions Corp · Sweetry. All rights reserved.</footer>
+</div>
+</body>
+</html>

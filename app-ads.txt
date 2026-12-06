@@ -1,0 +1,5 @@
+# Sweetry — app-ads.txt (IAB Authorized Digital Sellers)
+# Publique na RAIZ do domínio do campo "Site" da ficha da Play. No GitHub Pages a raiz é o
+# repositório sweetrygame.github.io (https://sweetrygame.github.io/app-ads.txt), não a subpasta sweetry-legal.
+# Pub ID oficial AdMob (ca-app-pub-9929324004779298~9063431674); o check-release confere.
+google.com, pub-9929324004779298, DIRECT, f08c47fec0942fa0
