@@ -6,12 +6,12 @@
       "created": "2026-12-12T03:26:45Z"
     },
     "11": {
-      "version": "1.0.9-ota1",
-      "files_url": "https://sweetrygame.github.io/ota/1.0.9-ota1.json",
+      "version": "1.0.9-ota2",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.9-ota2.json",
       "files": 200,
       "changed_vs_store": 1,
       "download_bytes": 8227,
-      "created": "2026-12-12T21:00:50Z"
+      "created": "2026-12-12T21:05:42Z"
     }
   }
 }
