@@ -1,0 +1,151 @@
+/* ============================================================
+   J5 — VIDA NO MUNDO (Sweetry · Juice Pack)
+   - Lila no jogo: idle one-shot periódico + comemoração em combo
+   - Pássaros do mapa: voo one-shot agendado (substitui 2 loops infinitos petfly)
+   - Nó do mapa comemora estrelas novas ao voltar da vitória
+   Regras: só transform/opacity; TUDO one-shot; timers registrados no F8
+   (só rodam com a tela ativa); zero animação infinita nova (saldo: -2).
+   Embrulhos ADITIVOS: comboGlow/setStars/renderMap mantêm nome,
+   assinatura e comportamento originais.
+   ============================================================ */
+(function(){
+'use strict';
+var RM=false; try{ RM=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+
+/* ---------- CSS do módulo (injetado por último: vence a folha base) ---------- */
+var css=''
++'/* Mascote 3D no canto do jogo (#mascot existente — sem duplicar SVG) */\n'
++'#mascot.j5-sway{animation:j5sway .9s ease-in-out 1!important}\n'
++'@keyframes j5sway{0%,100%{transform:rotate(0)}30%{transform:rotate(-7deg) translateY(-4px)}70%{transform:rotate(6deg)}}\n'
++'#mascot.j5-cheer{animation:j5cheer .7s cubic-bezier(.25,1.4,.5,1) 1!important}\n'
++'@keyframes j5cheer{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-16px) scale(1.12) rotate(-6deg)}60%{transform:translateY(0) scale(.95)}80%{transform:translateY(-6px) scale(1.04) rotate(4deg)}100%{transform:translateY(0) scale(1)}}\n'
++'.j5spark{position:fixed;z-index:46;font-size:14px;pointer-events:none;opacity:0;will-change:transform,opacity;animation:j5spk .7s ease-out 1 both}\n'
++'@keyframes j5spk{0%{transform:translate(0,0) scale(.4);opacity:0}25%{opacity:1}100%{transform:translate(var(--dx,0px),var(--dy,-30px)) scale(1.1);opacity:0}}\n'
++'/* Pássaros: mata os loops infinitos petfly; voo vira one-shot agendado */\n'
++'.saga-pets .pet.bird,.saga-pets .pet.bird2{animation:none;opacity:0}\n'
++'.saga-pets .pet.j5fly{animation:j5birdfly var(--j5dur,9s) linear 1 both}\n'
++'@keyframes j5birdfly{0%{transform:translateX(0) translateY(0) scaleX(-1);opacity:1}20%{transform:translateX(112px) translateY(-8px) scaleX(-1)}45%{transform:translateX(252px) translateY(4px) scaleX(-1)}70%{transform:translateX(392px) translateY(-6px) scaleX(-1)}100%{transform:translateX(560px) translateY(0) scaleX(-1);opacity:1}}\n'
++'/* Nó do mapa comemorando estrelas novas (one-shot) */\n'
++'#saga .node.j5-cel .circle{animation:j5nodecel .8s cubic-bezier(.25,1.4,.5,1) 1}\n'
++'@keyframes j5nodecel{0%{transform:scale(1)}30%{transform:scale(1.28) rotate(-4deg)}55%{transform:scale(.94)}75%{transform:scale(1.1) rotate(3deg)}100%{transform:scale(1)}}\n'
++'#saga .node .j5st{position:absolute;left:50%;top:24px;font-size:15px;opacity:0;pointer-events:none;z-index:3;animation:j5spk2 .85s ease-out 1 both}\n'
++'@keyframes j5spk2{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{opacity:1}100%{transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,-40px))) scale(1.15);opacity:0}}\n';
+var st=document.createElement('style'); st.id='j5-vida-css'; st.textContent=css; document.head.appendChild(st);
+
+/* util: registra tick por tela (F8 para/retoma sozinho na troca de tela) */
+function onScreen(sid,fn,ms){
+  if(window.F8&&F8.onScreen){ F8.onScreen(sid,'int',fn,ms); }
+  else setInterval(function(){ if(document.body.getAttribute('data-screen')===sid) fn(); },ms);
+}
+
+/* ---------- (a) Mascote 3D real no jogo (#mascot): idle sway + cheer ---------- */
+function ensureLila(){
+  var el=document.getElementById('mascot'); if(!el) return null;
+  if(!el._j5Bound){
+    el._j5Bound=true;
+    el.addEventListener('animationend',function(){ el.classList.remove('j5-sway','j5-cheer'); });
+  }
+  return el;
+}
+var idleN=0;
+function idleTick(){
+  if(RM||document.hidden) return;
+  if(document.body.getAttribute('data-screen')!=='s-game') return;
+  var el=ensureLila(); if(!el||el.style.display==='none'||el.classList.contains('j5-cheer')) return;
+  idleN++;
+  el.classList.remove('j5-sway');
+  requestAnimationFrame(function(){ el.classList.add('j5-sway'); });
+}
+onScreen('s-game',idleTick,4600);
+
+function j5Sparks(x,y,n){
+  for(var i=0;i<n;i++){
+    var s=document.createElement('span'); s.className='j5spark'; s.textContent='✨';
+    s.style.left=x+'px'; s.style.top=y+'px';
+    var a=(-90+(i-((n-1)/2))*42)*Math.PI/180, d=26+((Math.random()*18)|0);
+    s.style.setProperty('--dx',(Math.cos(a)*d).toFixed(0)+'px');
+    s.style.setProperty('--dy',(Math.sin(a)*d).toFixed(0)+'px');
+    s.style.animationDelay=(i*0.05).toFixed(2)+'s';
+    s.addEventListener('animationend',function(ev){ if(ev.target&&ev.target.remove) ev.target.remove(); });
+    document.body.appendChild(s);
+    (function(el){ setTimeout(function(){ if(el.parentNode) el.remove(); },1500); })(s);
+  }
+}
+var lastCheer=0;
+function j5Cheer(combo){
+  if(RM) return;
+  var now=Date.now(); if(now-lastCheer<2200) return; lastCheer=now;
+  var el=ensureLila(); if(!el) return;
+  el.classList.remove('j5-blink','j5-sway','j5-cheer');
+  requestAnimationFrame(function(){ el.classList.add('j5-cheer'); });
+  if(combo>=5){
+    if(window.FX&&FX.ready&&typeof FX.screenSparkle==='function'){ FX.screenSparkle(window.innerWidth-36, 48, '#ffe680', 5); }
+    else { var r=el.getBoundingClientRect(); if(r.width) j5Sparks(r.left+r.width/2, r.top+4, 3); }
+  }
+}
+/* gancho ADITIVO: comboGlow já dispara exatamente nos combos grandes (combo>=3, linha ~1864) */
+if(typeof window.comboGlow==='function'){
+  var _cg=window.comboGlow;
+  window.comboGlow=function(combo){ _cg(combo); try{ j5Cheer(combo); }catch(e){} };
+}
+
+/* ---------- (b) pássaros do mapa: voo one-shot agendado ---------- */
+var flyTok=0, flying=false;
+function birdTick(){
+  if(RM||document.hidden||flying) return;
+  if(document.body.getAttribute('data-screen')!=='s-map') return;
+  var pets=document.querySelector('#s-map .saga-pets');
+  if(!pets||getComputedStyle(pets).display==='none') return;
+  if(Math.random()>0.38) return;                     /* em média um voo a cada ~16s */
+  var b=pets.querySelector(Math.random()<0.6?'.pet.bird':'.pet.bird2');
+  if(!b) return;
+  flying=true; var tok=++flyTok;
+  b.style.setProperty('--j5dur',(7.5+Math.random()*3).toFixed(1)+'s');
+  b.classList.remove('j5fly'); void b.offsetWidth; b.classList.add('j5fly');
+  var done=function(){ if(tok!==flyTok) return; b.classList.remove('j5fly'); b.removeEventListener('animationend',done); flying=false; };
+  b.addEventListener('animationend',done);
+  setTimeout(function(){ if(tok===flyTok&&flying) done(); },14000);   /* rede de segurança (tela pausada etc.) */
+}
+onScreen('s-map',birdTick,6000);
+
+/* ---------- (c) nó do mapa comemora estrelas novas ---------- */
+if(typeof window.setStars==='function'){
+  var _ss=window.setStars;
+  window.setStars=function(num,st){
+    try{ var prev=(typeof getStars==='function'?getStars():{})[num]||0;
+      if(st>prev) window.__j5StarWin={num:num,st:st,t:Date.now()}; }catch(e){}
+    return _ss(num,st);
+  };
+}
+function j5NodeCheer(){
+  var w=window.__j5StarWin;
+  if(!w||(Date.now()-w.t)>45000){ return; }
+  window.__j5StarWin=null;                            /* consome: dispara uma única vez */
+  setTimeout(function(){
+    if(document.body.getAttribute('data-screen')!=='s-map') return;
+    var c=(typeof _f8NodeCircle==='function')?_f8NodeCircle(w.num):null; if(!c) return;
+    var node=c.parentNode; if(!node) return;
+    node.classList.remove('j5-cel'); void node.offsetWidth; node.classList.add('j5-cel');
+    node.addEventListener('animationend',function h(ev){
+      if(ev.animationName!=='j5nodecel') return;
+      node.classList.remove('j5-cel'); node.removeEventListener('animationend',h);
+    });
+    var n=Math.min(4,w.st+1);
+    for(var k=0;k<n;k++){
+      var s=document.createElement('span'); s.className='j5st'; s.textContent=(k%2?'✨':'⭐');
+      var a=k/n*6.283-1.57;
+      s.style.setProperty('--dx',(Math.cos(a)*40).toFixed(0)+'px');
+      s.style.setProperty('--dy',(Math.sin(a)*40).toFixed(0)+'px');
+      s.style.animationDelay=(0.12+k*0.07).toFixed(2)+'s';
+      s.addEventListener('animationend',function(ev){ if(ev.target&&ev.target.remove) ev.target.remove(); });
+      node.appendChild(s);
+      (function(el){ setTimeout(function(){ if(el.parentNode) el.remove(); },1500); })(s);
+    }
+  },700);   /* depois do showScreen + scrollMapToCurrent (rAF do goMap) */
+}
+/* gancho ADITIVO no renderMap (mesmo padrão do wrapper de showScreen da f4) */
+if(typeof window.renderMap==='function'){
+  var _rm=window.renderMap;
+  window.renderMap=function(){ var r=_rm.apply(this,arguments); try{ j5NodeCheer(); }catch(e){} return r; };
+}
+})();

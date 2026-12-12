@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<radialGradient id="g" cx="34%" cy="28%" r="80%">
+  <stop offset="0" stop-color="#fff0c4"/>
+  <stop offset=".35" stop-color="#ff9924"/>
+  <stop offset=".8" stop-color="#e55a00"/>
+  <stop offset="1" stop-color="#9e3300"/>
+</radialGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#fff9e6" stop-opacity=".95"/>
+  <stop offset="1" stop-color="#852f00" stop-opacity=".75"/>
+</linearGradient>
+<clipPath id="cp"><rect x="13" y="13" width="74" height="74" rx="23"/></clipPath>
+<radialGradient id="hl" cx="50%" cy="50%" r="50%">
+  <stop offset="0" stop-color="#ffffff" stop-opacity=".98"/>
+  <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<rect x="13" y="13" width="74" height="74" rx="23" fill="url(#g)" stroke="#852f00" stroke-width="4.5"/>
+<g clip-path="url(#cp)">
+  <path d="M4 58 L58 4 M16 86 L86 16 M42 98 L98 42" stroke="#fff6e0" stroke-opacity=".34" stroke-width="9" stroke-linecap="round"/>
+  <path d="M22 78 Q50 86 78 78 L72 86 Q50 90 28 86 Z" fill="#ffd27a" opacity=".55"/>
+</g>
+<rect x="16" y="16" width="68" height="68" rx="20" fill="none" stroke="url(#rim)" stroke-width="2.2"/>
+<ellipse cx="36" cy="27" rx="18" ry="8" transform="rotate(-14 36 27)" fill="url(#hl)"/>
+<circle cx="71" cy="26" r="4.8" fill="#fff" opacity=".92"/>
+<circle cx="24" cy="40" r="2.8" fill="#fff" opacity=".6"/>
+</svg>

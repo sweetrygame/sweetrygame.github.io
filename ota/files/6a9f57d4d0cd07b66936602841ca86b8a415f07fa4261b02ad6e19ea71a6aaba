@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 60" width="400" height="60">
+  <!-- Sweetry / EP1 Praça do Confeito — bandeirolas triangulares nas 6 cores candy, penduradas em catenária (arte original, estática) -->
+  <path d="M2,8 Q200,46 398,8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".85"/>
+  <path d="M2,8 Q200,46 398,8" fill="none" stroke="#ffd23f" stroke-width="1" stroke-dasharray="1 7" stroke-linecap="round" opacity=".9"/>
+  <g stroke="rgba(0,0,0,.18)" stroke-width="1">
+    <polygon points="30,15.8 50,15.8 40,38.8" fill="#ff5d8f"/>
+    <polygon points="70,21.2 90,21.2 80,44.2" fill="#ff8a00"/>
+    <polygon points="110,25 130,25 120,48" fill="#ffd23f"/>
+    <polygon points="150,27.2 170,27.2 160,50.2" fill="#06d96b"/>
+    <polygon points="190,28 210,28 200,51" fill="#00c2ff"/>
+    <polygon points="230,27.2 250,27.2 240,50.2" fill="#9d4edd"/>
+    <polygon points="270,25 290,25 280,48" fill="#ff5d8f"/>
+    <polygon points="310,21.2 330,21.2 320,44.2" fill="#ff8a00"/>
+    <polygon points="350,15.8 370,15.8 360,38.8" fill="#ffd23f"/>
+  </g>
+  <g fill="#fff" opacity=".55">
+    <polygon points="30,15.8 40,15.8 40,27 35,27"/>
+    <polygon points="70,21.2 80,21.2 80,32 75,32"/>
+    <polygon points="110,25 120,25 120,36 115,36"/>
+    <polygon points="150,27.2 160,27.2 160,38 155,38"/>
+    <polygon points="190,28 200,28 200,39 195,39"/>
+    <polygon points="230,27.2 240,27.2 240,38 235,38"/>
+    <polygon points="270,25 280,25 280,36 275,36"/>
+    <polygon points="310,21.2 320,21.2 320,32 315,32"/>
+    <polygon points="350,15.8 360,15.8 360,27 355,27"/>
+  </g>
+  <g fill="#fff">
+    <circle cx="40" cy="14.8" r="2.4"/><circle cx="80" cy="20.2" r="2.4"/><circle cx="120" cy="24" r="2.4"/>
+    <circle cx="160" cy="26.2" r="2.4"/><circle cx="200" cy="27" r="2.4"/><circle cx="240" cy="26.2" r="2.4"/>
+    <circle cx="280" cy="24" r="2.4"/><circle cx="320" cy="20.2" r="2.4"/><circle cx="360" cy="14.8" r="2.4"/>
+  </g>
+</svg>

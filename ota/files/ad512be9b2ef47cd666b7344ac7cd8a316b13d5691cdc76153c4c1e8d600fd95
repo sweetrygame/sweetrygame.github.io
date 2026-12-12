@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 150" width="80" height="150">
+  <!-- Sweetry / EP1 Praça do Confeito — lampião de jujuba: poste curvo com globo gomoso verde-limão e brilho interno (arte original, estática) -->
+  <defs>
+    <radialGradient id="f7lpglobo" cx="40%" cy="32%" r="78%">
+      <stop offset="0" stop-color="#f6ffbe"/><stop offset=".55" stop-color="#cdf06a"/><stop offset="1" stop-color="#8fd82e"/>
+    </radialGradient>
+    <radialGradient id="f7lphalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#e9ff9e" stop-opacity=".5"/><stop offset="1" stop-color="#e9ff9e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- halo estático do brilho -->
+  <circle cx="50" cy="54" r="27" fill="url(#f7lphalo)"/>
+  <!-- base -->
+  <ellipse cx="24" cy="144" rx="17" ry="5.5" fill="#4a2a6a"/>
+  <ellipse cx="24" cy="141" rx="13" ry="4.5" fill="#6a3d8f" stroke="#3a1f52" stroke-width="1.5"/>
+  <!-- poste curvo -->
+  <path d="M24 142 L24 56 Q24 27 50 27" fill="none" stroke="#6a3d8f" stroke-width="7" stroke-linecap="round"/>
+  <path d="M24 142 L24 56 Q24 27 50 27" fill="none" stroke="#9a6ac2" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+  <!-- gancho e suporte -->
+  <line x1="50" y1="27" x2="50" y2="34" stroke="#6a3d8f" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M42 35 L58 35 L55 40 L45 40 Z" fill="#4a2a6a"/>
+  <!-- globo de jujuba -->
+  <ellipse cx="50" cy="55" rx="14.5" ry="17.5" fill="url(#f7lpglobo)" stroke="#7ec42a" stroke-width="2.5"/>
+  <!-- açúcar da jujuba (pontinhos) -->
+  <g fill="#fff" opacity=".55">
+    <circle cx="44" cy="60" r="1.2"/><circle cx="53" cy="66" r="1.2"/><circle cx="57" cy="53" r="1.2"/>
+    <circle cx="47" cy="68" r="1"/><circle cx="55" cy="45" r="1"/>
+  </g>
+  <!-- specular -->
+  <ellipse cx="44.5" cy="46" rx="4.5" ry="6.5" fill="#fff" opacity=".75"/>
+  <!-- pingente -->
+  <circle cx="50" cy="75" r="3.2" fill="#ffd23f" stroke="#c99500" stroke-width="1.5"/>
+</svg>

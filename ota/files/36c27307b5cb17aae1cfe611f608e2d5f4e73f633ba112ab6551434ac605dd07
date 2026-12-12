@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<radialGradient id="g" cx="35%" cy="28%" r="78%">
+  <stop offset="0" stop-color="#f2d6ff"/>
+  <stop offset=".38" stop-color="#b259ff"/>
+  <stop offset=".8" stop-color="#6e1ec7"/>
+  <stop offset="1" stop-color="#440b87"/>
+</radialGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#fcf5ff" stop-opacity=".95"/>
+  <stop offset="1" stop-color="#3f0b7a" stop-opacity=".8"/>
+</linearGradient>
+<radialGradient id="hl" cx="50%" cy="50%" r="50%">
+  <stop offset="0" stop-color="#ffffff" stop-opacity=".98"/>
+  <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<polygon points="33,10 67,10 90,33 90,67 67,90 33,90 10,67 10,33" fill="url(#g)" stroke="#3f0b7a" stroke-width="4.5" stroke-linejoin="round"/>
+<polygon points="35,14 65,14 86,35 86,65 65,86 35,86 14,65 14,35" fill="none" stroke="url(#rim)" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="50" cy="50" r="21" fill="#e5bdff" fill-opacity=".24" stroke="#ffffff" stroke-opacity=".42" stroke-width="2"/>
+<path d="M27 72 Q50 85 73 72 Q50 80 27 72 Z" fill="#dfb3ff" opacity=".52"/>
+<ellipse cx="38" cy="27" rx="16" ry="8" transform="rotate(-14 38 27)" fill="url(#hl)"/>
+<circle cx="68" cy="27" r="4.5" fill="#fff" opacity=".95"/>
+<circle cx="22" cy="40" r="2.6" fill="#fff" opacity=".65"/>
+</svg>

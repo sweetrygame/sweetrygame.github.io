@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 32" width="300" height="32">
+  <!-- f5_modais_bunting - bandeirolas do Sweetry (deco EP1), arte original procedural.
+       6 cores da paleta candy penduradas em catenaria. Estatico: nenhuma animacao. -->
+  <path d="M0 4 Q75 14 150 4 T300 4" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="2" stroke-linecap="round"/>
+  <g stroke="rgba(255,255,255,.85)" stroke-width="1.2" stroke-linejoin="round">
+    <polygon points="7,5.8 23,5.8 15,19"    fill="#ff5d8f"/>
+    <polygon points="32,7.9 48,7.9 40,21"   fill="#ff8a00"/>
+    <polygon points="57,8.9 73,8.9 65,22"   fill="#ffd23f"/>
+    <polygon points="82,8.8 98,8.8 90,22"   fill="#06d96b"/>
+    <polygon points="107,7.6 123,7.6 115,21" fill="#00c2ff"/>
+    <polygon points="132,5.2 148,5.2 140,19" fill="#9d4edd"/>
+    <polygon points="157,5.8 173,5.8 165,19" fill="#ffd23f"/>
+    <polygon points="182,7.9 198,7.9 190,21" fill="#ff5d8f"/>
+    <polygon points="207,8.9 223,8.9 215,22" fill="#00c2ff"/>
+    <polygon points="232,8.8 248,8.8 240,22" fill="#ff8a00"/>
+    <polygon points="257,7.6 273,7.6 265,21" fill="#06d96b"/>
+    <polygon points="282,5.2 298,5.2 290,19" fill="#9d4edd"/>
+  </g>
+  <g fill="#fff" opacity=".9">
+    <circle cx="15" cy="5.8" r="1.6"/><circle cx="40" cy="7.9" r="1.6"/><circle cx="65" cy="8.9" r="1.6"/>
+    <circle cx="90" cy="8.8" r="1.6"/><circle cx="115" cy="7.6" r="1.6"/><circle cx="140" cy="5.2" r="1.6"/>
+    <circle cx="165" cy="5.8" r="1.6"/><circle cx="190" cy="7.9" r="1.6"/><circle cx="215" cy="8.9" r="1.6"/>
+    <circle cx="240" cy="8.8" r="1.6"/><circle cx="265" cy="7.6" r="1.6"/><circle cx="290" cy="5.2" r="1.6"/>
+  </g>
+</svg>

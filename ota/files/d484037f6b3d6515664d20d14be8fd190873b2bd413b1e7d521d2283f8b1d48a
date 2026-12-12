@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1a4a"/><stop offset="0.55" stop-color="#1a1140"/><stop offset="1" stop-color="#0c0820"/></linearGradient>
+<radialGradient id="vig" cx="50%" cy="36%" r="75%"><stop offset="0" stop-color="#3a2566" stop-opacity=".5"/><stop offset="1" stop-color="#0c0820" stop-opacity="0"/></radialGradient>
+<filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="36"/></filter>
+</defs>
+<rect width="800" height="1200" fill="url(#sky)"/>
+<rect width="800" height="1200" fill="url(#vig)"/>
+<g filter="url(#b)" opacity="0.5">
+<circle cx="140" cy="180" r="95" fill="#00c2ff"/><circle cx="665" cy="120" r="72" fill="#ff3b6b"/>
+<circle cx="705" cy="520" r="105" fill="#ffd23f"/><circle cx="115" cy="650" r="85" fill="#9d4edd"/>
+<circle cx="420" cy="910" r="115" fill="#06d96b"/><circle cx="650" cy="1050" r="82" fill="#ff8a00"/>
+</g>
+<g opacity="0.10" fill="#ffffff">
+<circle cx="205" cy="400" r="26"/><rect x="540" y="300" width="48" height="48" rx="12"/>
+<circle cx="600" cy="770" r="22"/><rect x="180" y="860" width="44" height="44" rx="11" transform="rotate(45 202 882)"/>
+<circle cx="380" cy="205" r="18"/><polygon points="470,640 492,652 492,676 470,688 448,676 448,652" /></g>
+</svg>
