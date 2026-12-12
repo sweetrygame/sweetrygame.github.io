@@ -121,13 +121,14 @@
     box-shadow:0 24px 60px rgba(72,14,62,.28); border:3px solid #fff;
   }
   .hero-bg{
-    width:100%; height:440px; object-fit:cover; object-position:center; display:block;
-    filter:brightness(.92) saturate(1.06);
+    width:100%; height:480px; object-fit:cover; object-position:center 38%; display:block;
+    filter:brightness(.9) saturate(1.08);
   }
   .hero-grad{
     position:absolute; inset:0;
-    background:linear-gradient(180deg,rgba(20,6,40,.12) 0%, rgba(20,6,40,.35) 52%, rgba(20,6,40,.92) 100%);
+    background:linear-gradient(180deg,rgba(20,6,40,.18) 0%, rgba(20,6,40,.46) 52%, rgba(20,6,40,.88) 100%);
   }
+  .hero-logo{width:min(340px, 76vw); height:auto; margin-bottom:8px; filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}
   .hero-content{
     position:absolute; inset:0; padding:28px 30px;
     display:flex; flex-direction:column; justify-content:flex-end; align-items:center; text-align:center; color:#fff;
@@ -265,8 +266,9 @@
       <img class="hero-bg" src="media/hero.webp" alt="Sweetry: The Sweet Kingdom banner" width="1440" height="810">
       <div class="hero-grad"></div>
       <div class="hero-content">
+        <img class="hero-logo" src="media/logo.png" alt="Sweetry">
         <div class="pill-top" data-i="pill">✨ 100% FREE • ZERO FORCED ADS • 120Hz SMOOTH</div>
-        <h1 data-i="hero_title">Sweetry: The Sweet Kingdom</h1>
+        <h1 data-i="hero_title" style="font-size:clamp(22px,3vw,32px)">Sweetry: The Sweet Kingdom</h1>
         <p class="sub" data-i="hero_sub">Match 3D treats with Pandi & Mel across 104 handcrafted levels and 8 magical worlds — silky-smooth combos, offline play, and no annoying pop-up ads.</p>
         <div class="cta-row">
           <a class="btn-play" href="https://play.google.com/store/apps/details?id=com.sweetry.app&referrer=utm_source%3Dwebsite%26utm_medium%3Dhero" target="_blank" rel="noopener">
