@@ -1,267 +1,428 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Política de Privacidade / Privacy Policy — Sweetry</title>
+<title>Sweetry: The Sweet Kingdom — Free 3D Match-3 Puzzle Game for Android</title>
+<meta name="description" content="Match 3D treats with Pandi & Mel! 104 handcrafted levels, 8 magical worlds, 120Hz silky-smooth combos, offline play, and ZERO forced ads. Download free on Google Play!">
+<meta name="keywords" content="Sweetry, match 3 game, candy puzzle, android game, free puzzle game, offline match 3, no forced ads, Sweetry The Sweet Kingdom, Sweetry O Reino dos Doces">
+<meta name="theme-color" content="#ff2d63">
+<link rel="canonical" href="https://sweetrygame.github.io/">
 <link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<!-- OpenGraph / WhatsApp / Facebook / Discord / LinkedIn -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sweetry: The Sweet Kingdom">
+<meta property="og:url" content="https://sweetrygame.github.io/">
+<meta property="og:title" content="Sweetry: The Sweet Kingdom — Free Match-3 Puzzle (Zero Forced Ads!)">
+<meta property="og:description" content="Explosive 3D candy combos, 104 handcrafted levels, 8 magical worlds & offline play. Download FREE on Google Play!">
+<meta property="og:image" content="https://sweetrygame.github.io/media/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sweetry: The Sweet Kingdom with Pandi and Mel mascots">
+
+<!-- Twitter / X Large Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sweetry: The Sweet Kingdom — Free 3D Match-3 for Android">
+<meta name="twitter:description" content="104 handcrafted levels, 120Hz silky-smooth combos, offline play & ZERO forced ads. Free on Google Play!">
+<meta name="twitter:image" content="https://sweetrygame.github.io/media/og-cover.jpg">
+
+<!-- Google MobileApplication Schema.org JSON-LD -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Sweetry: The Sweet Kingdom",
+  "alternateName": ["Sweetry: O Reino dos Doces", "Sweetry: Reino de los Dulces"],
+  "operatingSystem": "Android",
+  "applicationCategory": "GameApplication",
+  "genre": ["Puzzle", "Match-3", "Casual"],
+  "url": "https://sweetrygame.github.io/",
+  "downloadUrl": "https://play.google.com/store/apps/details?id=com.sweetry.app",
+  "image": "https://sweetrygame.github.io/media/og-cover.jpg",
+  "description": "Match 3D treats with Pandi and Mel across 104 handcrafted levels and 8 sweet worlds. Silky-smooth 120Hz combos, offline play, and zero forced ads.",
+  "author": {
+    "@type": "Organization",
+    "name": "Sweetry Studios",
+    "email": "sweetrygame@gmail.com"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD",
+    "availability": "https://schema.org/InStock"
+  }
+}
+</script>
+
+<!-- Instant UTM smart redirect for bio/share links (?go=play&src=tiktok|youtube|instagram|share|reddit) -->
+<script>
+(function(){
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get('go') === 'play') {
+      var src = (q.get('src') || 'direct').replace(/[^a-z0-9_-]/gi, '').slice(0, 32) || 'direct';
+      var med = (q.get('med') || 'social').replace(/[^a-z0-9_-]/gi, '').slice(0, 32) || 'social';
+      var ref = encodeURIComponent('utm_source=' + src + '&utm_medium=' + med + '&utm_campaign=sweetry_launch');
+      location.replace('https://play.google.com/store/apps/details?id=com.sweetry.app&referrer=' + ref);
+    }
+  } catch (e) {}
+})();
+</script>
+
 <style>
   :root{
-    --bg1:#fff4fb;--bg2:#ffe4f2;--card:#ffffff;--ink:#4a1c38;--mut:#7d4d68;
-    --rose:#ff2d63;--blue:#0090d6;--gold:#b8860b;--green:#068b44;--bdr:#f6c6dc;
+    --bg1:#fff4fb; --bg2:#ffe3f3; --ink:#3b1230; --mut:#6d4260;
+    --rose:#ff2d63; --rose2:#ff6a95; --gold:#ffb800; --green:#00b85c; --green2:#009148;
+    --blue:#0095ff; --card:#ffffff; --bdr:#f6c6df; --shadow:0 18px 46px rgba(130,24,78,.14);
   }
-  *{box-sizing:border-box}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
   body{
-    margin:0;
-    background:linear-gradient(160deg,var(--bg1) 0%,var(--bg2) 60%,#fff9e6 100%) fixed;
-    color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
-    line-height:1.62;
-    padding:22px 14px 44px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Nunito,Arial,sans-serif;
+    background:radial-gradient(circle at 15% 10%, #fff7fc 0%, #ffe6f5 48%, #fff6e0 100%) fixed;
+    color:var(--ink); line-height:1.55; overflow-x:hidden;
   }
-  .wrap{
-    max-width:820px;margin:0 auto;background:var(--card);
-    border:2px solid var(--bdr);border-radius:24px;padding:28px 26px;
-    box-shadow:0 16px 42px rgba(154,48,96,.12);
+  a{color:inherit}
+
+  /* Header */
+  .nav-bar{
+    position:sticky; top:0; z-index:40;
+    backdrop-filter:blur(14px); background:rgba(255,248,252,.86);
+    border-bottom:1.5px solid rgba(246,198,223,.7);
   }
-  .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-  .brand{display:inline-flex;align-items:center;gap:8px;font-weight:900;font-size:15px;color:var(--rose)}
-  .nav{display:flex;flex-wrap:wrap;gap:8px}
-  .nav a{
-    text-decoration:none;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;
-    background:#fff4fa;border:1.5px solid var(--bdr);color:var(--ink);
+  .nav-in{
+    max-width:1120px; margin:0 auto; padding:12px 18px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
   }
-  .nav a.active{background:var(--rose);border-color:var(--rose);color:#fff}
-  h1{font-size:28px;margin:6px 0 4px;color:var(--rose)}
-  .upd{color:var(--mut);font-size:13px;margin-bottom:18px;font-weight:600}
-  .lang-jump{
-    display:inline-block;margin:0 0 18px;padding:8px 14px;border-radius:12px;
-    background:#eef9ff;border:1.5px solid #bfe6ff;color:#055c91;font-size:13.5px;font-weight:700;text-decoration:none;
+  .brand{display:flex; align-items:center; gap:10px; text-decoration:none; font-weight:900; font-size:20px; color:var(--rose)}
+  .brand img{width:40px; height:40px; border-radius:12px; box-shadow:0 4px 12px rgba(255,45,99,.25)}
+  .nav-right{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .lang-pills{display:inline-flex; background:#fff; border:1.5px solid var(--bdr); border-radius:999px; padding:3px}
+  .lang-pills button{
+    border:none; background:transparent; color:var(--mut); font-weight:800; font-size:12px;
+    padding:5px 10px; border-radius:999px; cursor:pointer; transition:.15s;
   }
-  h2{font-size:18.5px;margin:24px 0 8px;color:#b91c52;border-bottom:1px dashed var(--bdr);padding-bottom:4px}
-  p,li{font-size:15px;color:#542540}
-  ul{padding-left:20px;margin:8px 0}
-  li{margin:4px 0}
-  a{color:var(--blue);font-weight:700}
-  .box{
-    background:#effcf5;border:1.5px solid #9ae6ba;border-radius:14px;
-    padding:14px 16px;margin:14px 0;font-size:14.5px;color:#115430;
+  .lang-pills button.on{background:var(--rose); color:#fff}
+  .btn-mini{
+    text-decoration:none; font-weight:900; font-size:13px; color:#fff;
+    background:linear-gradient(180deg,var(--green),var(--green2));
+    padding:9px 16px; border-radius:999px; box-shadow:0 4px 0 #046835, 0 8px 18px rgba(0,184,92,.3);
+    transition:transform .12s;
   }
-  .warn{
-    background:#fff8ea;border:1.5px solid #ffd580;border-radius:14px;
-    padding:14px 16px;margin:14px 0;font-size:14.5px;color:#6d3f00;
+  .btn-mini:hover{transform:translateY(-1px)}
+
+  /* Hero */
+  .hero{max-width:1120px; margin:26px auto 0; padding:0 18px}
+  .hero-card{
+    position:relative; border-radius:30px; overflow:hidden;
+    background:linear-gradient(160deg,#1a0c38 0%,#491252 100%);
+    box-shadow:0 24px 60px rgba(72,14,62,.28); border:3px solid #fff;
   }
-  hr{border:none;border-top:2px dashed var(--bdr);margin:34px 0}
-  footer{color:var(--mut);font-size:12.5px;text-align:center;margin-top:26px}
+  .hero-bg{
+    width:100%; height:440px; object-fit:cover; object-position:center; display:block;
+    filter:brightness(.92) saturate(1.06);
+  }
+  .hero-grad{
+    position:absolute; inset:0;
+    background:linear-gradient(180deg,rgba(20,6,40,.12) 0%, rgba(20,6,40,.35) 52%, rgba(20,6,40,.92) 100%);
+  }
+  .hero-content{
+    position:absolute; inset:0; padding:28px 30px;
+    display:flex; flex-direction:column; justify-content:flex-end; align-items:center; text-align:center; color:#fff;
+  }
+  .pill-top{
+    display:inline-flex; align-items:center; gap:8px; margin-bottom:10px;
+    padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:800; letter-spacing:.3px;
+    background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.35); backdrop-filter:blur(8px);
+  }
+  .hero h1{
+    font-size:clamp(30px, 5vw, 52px); font-weight:900; line-height:1.08;
+    text-shadow:0 4px 18px rgba(0,0,0,.45); max-width:780px;
+  }
+  .hero p.sub{
+    margin:10px 0 20px; font-size:clamp(15px, 2.2vw, 19px); color:#ffe9f5;
+    max-width:660px; font-weight:600; text-shadow:0 2px 10px rgba(0,0,0,.4);
+  }
+  .cta-row{display:flex; flex-wrap:wrap; gap:12px; justify-content:center; align-items:center}
+  .btn-play{
+    display:inline-flex; align-items:center; gap:12px; text-decoration:none; color:#fff;
+    font-weight:900; font-size:18px; padding:15px 30px; border-radius:999px;
+    background:linear-gradient(180deg,#18d46c 0%, #009c48 100%);
+    box-shadow:0 6px 0 #046933, 0 14px 30px rgba(0,200,95,.45);
+    border:2px solid rgba(255,255,255,.5); transition:transform .14s;
+  }
+  .btn-play:hover{transform:translateY(-2px) scale(1.02)}
+  .btn-play svg{width:24px; height:24px; flex-shrink:0}
+  .btn-sec{
+    display:inline-flex; align-items:center; gap:8px; text-decoration:none; color:#fff;
+    font-weight:800; font-size:15px; padding:14px 22px; border-radius:999px;
+    background:rgba(255,255,255,.16); border:1.5px solid rgba(255,255,255,.45);
+    backdrop-filter:blur(8px); transition:background .15s;
+  }
+  .btn-sec:hover{background:rgba(255,255,255,.26)}
+
+  /* Trust badges */
+  .badges{
+    max-width:1120px; margin:20px auto 0; padding:0 18px;
+    display:grid; grid-template-columns:repeat(4,1fr); gap:12px;
+  }
+  .badge{
+    background:var(--card); border:2px solid var(--bdr); border-radius:20px;
+    padding:16px 14px; text-align:center; box-shadow:0 8px 22px rgba(154,48,96,.08);
+  }
+  .badge .num{font-size:24px; font-weight:900; color:var(--rose)}
+  .badge .lbl{font-size:13px; font-weight:700; color:var(--mut); margin-top:2px}
+
+  /* Section */
+  .sec{max-width:1120px; margin:52px auto 0; padding:0 18px}
+  .sec-head{text-align:center; margin-bottom:24px}
+  .sec-head h2{font-size:clamp(24px,3.6vw,36px); font-weight:900; color:var(--rose)}
+  .sec-head p{color:var(--mut); font-size:16px; margin-top:6px; font-weight:600}
+
+  /* Gallery */
+  .shots{
+    display:grid; grid-template-columns:repeat(5,1fr); gap:14px;
+  }
+  .shot-card{
+    background:#fff; padding:8px; border-radius:22px; border:2px solid var(--bdr);
+    box-shadow:var(--shadow); transition:transform .18s;
+  }
+  .shot-card:hover{transform:translateY(-5px)}
+  .shot-card img{width:100%; height:auto; display:block; border-radius:16px}
+
+  /* Features */
+  .feats{display:grid; grid-template-columns:repeat(3,1fr); gap:16px}
+  .feat{
+    background:#fff; border:2px solid var(--bdr); border-radius:22px; padding:22px 20px;
+    box-shadow:0 10px 26px rgba(154,48,96,.08);
+  }
+  .feat .ic{font-size:30px; margin-bottom:8px}
+  .feat h3{font-size:18px; font-weight:900; color:var(--ink); margin-bottom:6px}
+  .feat p{font-size:14.5px; color:var(--mut)}
+
+  /* Social / Bottom CTA */
+  .cta-box{
+    background:linear-gradient(135deg,#ff2d63 0%, #ff7a45 55%, #ffb800 100%);
+    color:#fff; border-radius:28px; padding:34px 24px; text-align:center;
+    box-shadow:0 22px 48px rgba(255,45,99,.28); border:3px solid #fff;
+  }
+  .cta-box h2{font-size:clamp(24px,4vw,38px); font-weight:900; text-shadow:0 3px 12px rgba(0,0,0,.22)}
+  .cta-box p{max-width:600px; margin:8px auto 22px; font-size:16.5px; font-weight:600; opacity:.96}
+  .share-row{margin-top:16px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap}
+  .share-btn{
+    border:none; cursor:pointer; font-weight:800; font-size:13.5px; color:#fff;
+    background:rgba(255,255,255,.22); border:1.5px solid rgba(255,255,255,.5);
+    padding:9px 16px; border-radius:999px; text-decoration:none;
+  }
+  .share-btn:hover{background:rgba(255,255,255,.34)}
+
+  /* Footer */
+  footer{
+    max-width:1120px; margin:48px auto 34px; padding:20px 18px 0;
+    border-top:2px dashed var(--bdr); text-align:center; color:var(--mut); font-size:13.5px;
+  }
+  .foot-links{display:flex; justify-content:center; gap:16px; flex-wrap:wrap; margin-bottom:10px}
+  .foot-links a{text-decoration:none; font-weight:700; color:var(--ink)}
+  .foot-links a:hover{color:var(--rose)}
+
+  @media (max-width:920px){
+    .shots{grid-template-columns:repeat(3,1fr)}
+    .feats{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:640px){
+    .hero-bg{height:470px}
+    .badges{grid-template-columns:repeat(2,1fr)}
+    .shots{grid-template-columns:repeat(2,1fr)}
+    .feats{grid-template-columns:1fr}
+    .btn-mini{display:none}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="topbar">
-    <div class="brand"><img src="mascot_badge_aaa.png" alt="Sweetry" style="width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(120,20,70,.22))"><span>Sweetry · DGX Solutions Corp</span></div>
-    <nav class="nav" aria-label="Legal navigation">
-      <a class="active" href="privacy.html">Privacidade / Privacy</a>
-      <a href="terms.html">Termos / Terms</a>
-      <a href="delete-account.html">Excluir Conta / Delete Account</a>
-    </nav>
+
+<header class="nav-bar">
+  <div class="nav-in">
+    <a class="brand" href="#top">
+      <img src="media/icon-512.png" alt="Sweetry icon" width="40" height="40">
+      <span>Sweetry</span>
+    </a>
+    <div class="nav-right">
+      <div class="lang-pills" role="group" aria-label="Language">
+        <button type="button" data-l="en" onclick="setLang('en')">EN</button>
+        <button type="button" data-l="pt" onclick="setLang('pt')">PT</button>
+        <button type="button" data-l="es" onclick="setLang('es')">ES</button>
+      </div>
+      <a class="btn-mini" id="nav-dl" href="https://play.google.com/store/apps/details?id=com.sweetry.app&referrer=utm_source%3Dwebsite%26utm_medium%3Dnav" target="_blank" rel="noopener" data-i="nav_dl">Download Free</a>
+    </div>
   </div>
+</header>
 
-  <h1>Política de Privacidade — Sweetry</h1>
-  <div class="upd">Última atualização: 05 de dezembro de 2026 · App ID: <code>com.sweetry.app</code></div>
-  <a class="lang-jump" href="#english">🇺🇸 Read in English below ↓</a>
+<main id="top">
+  <section class="hero">
+    <div class="hero-card">
+      <img class="hero-bg" src="media/hero.webp" alt="Sweetry: The Sweet Kingdom banner" width="1440" height="810">
+      <div class="hero-grad"></div>
+      <div class="hero-content">
+        <div class="pill-top" data-i="pill">✨ 100% FREE • ZERO FORCED ADS • 120Hz SMOOTH</div>
+        <h1 data-i="hero_title">Sweetry: The Sweet Kingdom</h1>
+        <p class="sub" data-i="hero_sub">Match 3D treats with Pandi & Mel across 104 handcrafted levels and 8 magical worlds — silky-smooth combos, offline play, and no annoying pop-up ads.</p>
+        <div class="cta-row">
+          <a class="btn-play" href="https://play.google.com/store/apps/details?id=com.sweetry.app&referrer=utm_source%3Dwebsite%26utm_medium%3Dhero" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.61 1.814L13.793 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734c0-.382.218-.72.61-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.198l2.807 1.626a1 1 0 0 1 0 1.73l-2.808 1.626L15.206 12l2.492-2.491zM5.864 2.658L16.8 8.99l-2.302 2.302-8.634-8.634z"/></svg>
+            <span data-i="cta_play">Get it FREE on Google Play</span>
+          </a>
+          <a class="btn-sec" href="#screens" data-i="cta_see">See Gameplay ↓</a>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <p>Esta Política de Privacidade explica como <strong>DGX Solutions Corp</strong>, pessoa jurídica constituída na Flórida, Estados Unidos, sediada em <strong>Clermont, Flórida, EUA</strong> ("nós", controladora dos dados), trata dados ao utilizar o jogo <strong>Sweetry</strong> (Android e versão Web/PWA).</p>
+  <section class="badges" aria-label="Highlights">
+    <div class="badge"><div class="num">104+</div><div class="lbl" data-i="b1">Handcrafted Levels</div></div>
+    <div class="badge"><div class="num">0</div><div class="lbl" data-i="b2">Forced Ads Between Levels</div></div>
+    <div class="badge"><div class="num">120Hz</div><div class="lbl" data-i="b3">Silky-Smooth Combo Engine</div></div>
+    <div class="badge"><div class="num">100%</div><div class="lbl" data-i="b4">Playable Offline</div></div>
+  </section>
 
-  <div class="box">
-    <strong>Resumo transparente:</strong> você pode jogar <strong>Sweetry offline sem criar conta</strong> (progresso salvo apenas no aparelho). Caso escolha ativar o <strong>Cloud Save / Ranking Global</strong>, assistir a anúncios opcionais ou fazer compras na loja, os serviços abaixo são utilizados estritamente para essas funções.
+  <section class="sec" id="screens">
+    <div class="sec-head">
+      <h2 data-i="sc_h">Explore the Sweet Kingdom</h2>
+      <p data-i="sc_p">Vibrant 3D treats, explosive specials, adorable mascots, and cozy rewards.</p>
+    </div>
+    <div class="shots">
+      <div class="shot-card"><img data-shot="shot-home" src="media/shot-home-en.webp" alt="Sweetry Home Screen" loading="lazy"></div>
+      <div class="shot-card"><img data-shot="shot-map" src="media/shot-map-en.webp" alt="Sweetry Saga Map" loading="lazy"></div>
+      <div class="shot-card"><img data-shot="shot-board" src="media/shot-board-en.webp" alt="Sweetry Match-3 Gameplay" loading="lazy"></div>
+      <div class="shot-card"><img data-shot="shot-village" src="media/shot-village-en.webp" alt="Sweetry Village" loading="lazy"></div>
+      <div class="shot-card"><img data-shot="shot-shop" src="media/shot-shop-en.webp" alt="Sweetry Sweet Shop" loading="lazy"></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head">
+      <h2 data-i="f_h">Why Players Love Sweetry</h2>
+      <p data-i="f_p">Built for pure match-3 joy — respect for your time, battery, and fun.</p>
+    </div>
+    <div class="feats">
+      <div class="feat"><div class="ic">⚡</div><h3 data-i="f1t">Explosive 120Hz Combos</h3><p data-i="f1p">Chain Striped Candies, Wrapped Bombs, Rainbow Choco Orbs, Flying Fish, and Sweet UFOs with ultra-fluid visual effects.</p></div>
+      <div class="feat"><div class="ic">🚫</div><h3 data-i="f2t">Zero Forced Ads</h3><p data-i="f2p">No pop-up interstitials interrupting your flow. Rewarded videos are 100% optional when you want extra moves or doubled chests.</p></div>
+      <div class="feat"><div class="ic">🗺️</div><h3 data-i="f3t">8 Magical Worlds</h3><p data-i="f3p">Travel with Pandi and Mel through Sugar Meadow, Caramel Valley, Snow Frost, Starlight Choco, and beyond.</p></div>
+      <div class="feat"><div class="ic">✈️</div><h3 data-i="f4t">Play Offline Anytime</h3><p data-i="f4p">No Wi-Fi needed on flights, commutes, or breaks — with optional Google Cloud Save and Global Leaderboard when online.</p></div>
+      <div class="feat"><div class="ic">🎁</div><h3 data-i="f5t">Daily Chests & Events</h3><p data-i="f5p">Spin daily bonuses, unlock Star Chests, collect Sweet Album cards, and climb seasonal Candy Rush rewards.</p></div>
+      <div class="feat"><div class="ic">🐾</div><h3 data-i="f6t">Meet Pandi & Mel</h3><p data-i="f6p">Your cheerful mascots cheer every epic combo, celebrate victories, and keep the Sweet Kingdom alive.</p></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="cta-box">
+      <h2 data-i="end_h">Ready to Crush Some Sweets?</h2>
+      <p data-i="end_p">Download Sweetry free on Android right now and join the Sweet Kingdom!</p>
+      <a class="btn-play" href="https://play.google.com/store/apps/details?id=com.sweetry.app&referrer=utm_source%3Dwebsite%26utm_medium%3Dfooter_cta" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.61 1.814L13.793 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734c0-.382.218-.72.61-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.198l2.807 1.626a1 1 0 0 1 0 1.73l-2.808 1.626L15.206 12l2.492-2.491zM5.864 2.658L16.8 8.99l-2.302 2.302-8.634-8.634z"/></svg>
+        <span data-i="cta_play">Get it FREE on Google Play</span>
+      </a>
+      <div class="share-row">
+        <button type="button" class="share-btn" onclick="shareSite()" data-i="sh_btn">💌 Share with Friends</button>
+        <a class="share-btn" href="mailto:sweetrygame@gmail.com" data-i="ct_btn">✉️ Support / Press</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot-links">
+    <a href="privacy.html" data-i="lk_priv">Privacy Policy</a>
+    <a href="terms.html" data-i="lk_terms">Terms of Use</a>
+    <a href="delete-account.html" data-i="lk_del">Delete Account & Data</a>
+    <a href="https://play.google.com/store/apps/details?id=com.sweetry.app" target="_blank" rel="noopener">Google Play</a>
   </div>
+  <div>© 2026 Sweetry Studios · DGX Solutions Corp · sweetrygame@gmail.com</div>
+</footer>
 
-  <h2>1. Dados salvos localmente no aparelho</h2>
-  <p>Para preservar seu progresso offline, o jogo armazena localmente no dispositivo (<code>localStorage</code> e <code>@capacitor/preferences</code>):</p>
-  <ul>
-    <li>Fase atual, estrelas, pontuação no Modo Sem-Fim, moedas, gemas, boosters, figurinhas, conquistas e missões;</li>
-    <li>Preferências de idioma, áudio (música/efeitos) e vibração;</li>
-    <li>Nome de exibição local (apelido) e avatar escolhido.</li>
-    <li>Lembretes locais opcionais (ex.: "vidas cheias", "baú pronto"): são agendados e exibidos pelo próprio aparelho, sem envio a servidores, e podem ser desativados nas configurações de notificação do Android.</li>
-  </ul>
-  <p>O Android pode incluir esses dados no backup automático da sua Conta Google, conforme as suas configurações de backup do aparelho.</p>
-
-  <h2>2. Conta, Salvamento na Nuvem e Ranking Global (Supabase)</h2>
-  <p>O login é <strong>totalmente opcional</strong>. Se você decidir conectar uma conta para sincronizar seu progresso entre aparelhos ou participar do Ranking Global, utilizamos a plataforma <strong>Supabase</strong> (autenticação e banco de dados criptografado em trânsito via HTTPS/TLS) com os seguintes provedores opcionais:</p>
-  <ul>
-    <li><strong>Google, Facebook, Apple, E-mail (código OTP)</strong> ou <strong>Convidado Anônimo</strong>;</li>
-    <li>Dados tratados na nuvem: identificador único de usuário (UUID), e-mail (quando fornecido pelo provedor/login por e-mail), apelido (<code>display_name</code>), avatar selecionado, snapshot do progresso do jogo (<code>cloud_saves</code>) e pontuações enviadas ao placar global (<code>leaderboard_scores</code>);</li>
-    <li>O Ranking Global mostra apenas contas vinculadas (Google, Facebook, Apple ou e-mail). Apelidos passam por um filtro de palavras ofensivas, e qualquer jogador pode denunciar um apelido; registramos quem denunciou, quem foi denunciado e quando, só para moderação.</li>
-    <li>Seu apelido, avatar, nível e melhor pontuação podem ficar visíveis publicamente no <strong>Ranking Global</strong> dentro do jogo. Não exibimos seu e-mail publicamente.</li>
-  </ul>
-
-  <h2>3. Anúncios e Consentimento (Google AdMob &amp; UMP)</h2>
-  <p>O jogo pode oferecer <strong>anúncios premiados opcionais</strong> (ex.: ganhar movimentos extras, recarga de vida ou dobrar recompensas) fornecidos pelo <strong>Google AdMob</strong>.</p>
-  <ul>
-    <li>O AdMob pode coletar identificadores de publicidade do dispositivo (como o Advertising ID do Android), endereço IP aproximado, diagnósticos de falha e interações com anúncios para exibição, medição de frequência e prevenção de fraude;</li>
-    <li>No Espaço Econômico Europeu, Reino Unido, Suíça e onde a lei exigir, exibimos o formulário de consentimento oficial <strong>Google UMP (User Messaging Platform)</strong>, que pode ser revisto em <strong>Configurações → Privacidade / Anúncios</strong>;</li>
-    <li>No Brasil, anúncios personalizados se baseiam no seu consentimento, que você pode retirar a qualquer momento desativando a personalização nas configurações do Android (Google → Anúncios → excluir o ID de publicidade);</li>
-    <li>Os anúncios são limitados à classificação de conteúdo <strong>PG</strong> (orientação dos pais).</li>
-  </ul>
-
-  <h2>4. Compras no Aplicativo (Google Play Billing)</h2>
-  <p>Pacotes opcionais de gemas e o Passe Premium (Passe de Temporada) são processados exclusivamente pela <strong>Google Play Store</strong> (<code>Google Play Billing</code>).</p>
-  <ul>
-    <li><strong>Nunca temos acesso</strong> a números de cartão de crédito, dados bancários ou documentos fiscais;</li>
-    <li>Para evitar fraudes e restaurar compras legítimas, validamos o token/recibo da transação com a Google Play Developer API e armazenamos o registro de recibo (<code>order_id</code>, <code>product_id</code>, <code>purchase_token</code> e data) na tabela <code>iap_receipts</code>.</li>
-    <li>Cada recibo fica vinculado a uma conta. Se você ainda não tiver conta, o jogo cria automaticamente uma conta <strong>Convidado</strong> (sem e-mail) no momento da compra; com ela o progresso também passa a ser salvo na nuvem. Você pode excluí-la a qualquer momento em Perfil → Excluir minha conta.</li>
-    <li>Compras reembolsadas ou estornadas pela Google Play são retiradas da conta (gemas e Passe Premium).</li>
-  </ul>
-
-  <h2>5. Privacidade de Crianças</h2>
-  <p><strong>Sweetry</strong> é destinado ao público geral (classificação sugerida 13+ / público geral) e <strong>não se destina a menores de 13 anos</strong> nem coleta intencionalmente dados pessoais de crianças. Se você for pai/responsável e acreditar que uma criança forneceu dados pessoais, entre em contato pelo e-mail <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> para remoção imediata.</p>
-  <p><strong>Idade e anúncios:</strong> na primeira abertura, o jogo pergunta apenas o seu <strong>ano de nascimento</strong>. Não guardamos o ano: guardamos só uma marca, no aparelho, dizendo se você é menor de 18 anos. Quem é menor de 18 (ou tem dúvida sobre a idade) vê <strong>somente anúncios não personalizados</strong>, em qualquer país, e o jogo avisa o Google AdMob que o usuário está abaixo da idade de consentimento. Quem informa menos de 13 anos não consegue jogar. A informação é fornecida por você e não é verificada; por isso, se você é responsável por um menor, acompanhe o uso do jogo.</p>
-
-  <h2>6. Exclusão de conta e dados</h2>
-  <p>Você tem o direito de acessar, corrigir ou excluir seus dados pessoais a qualquer momento:</p>
-  <ul>
-    <li><strong>Exclusão imediata no app:</strong> abra <strong>Perfil → Excluir minha conta</strong> ou <strong>Configurações → Excluir conta / dados</strong>. Isso apaga sua conta de autenticação, perfil, salvamento na nuvem, placar no ranking global e dados locais neste aparelho;</li>
-    <li><strong>Exclusão pela Web / E-mail:</strong> siga as instruções na página oficial <a href="delete-account.html">Excluir Conta e Dados</a> ou envie e-mail para <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> (prazo de resposta: até 30 dias);</li>
-    <li>Registros de compras (<code>iap_receipts</code>) são <strong>pseudonimizados</strong> na exclusão da conta (desvinculados do usuário, <code>user_id = NULL</code>; o número do pedido continua existindo na Google Play) e mantidos apenas para obrigações fiscais e antifraude pelo prazo de <strong>7 anos (padrão fiscal IRS/EUA)</strong>, sendo depois excluídos.</li>
-  </ul>
-
-  <h2>7. Bases legais (LGPD art. 7º / GDPR art. 6º)</h2>
-  <ul>
-    <li><strong>Execução de contrato</strong> (fornecer o jogo que você pediu): conta, salvamento na nuvem, ranking, entrega e restauração de compras;</li>
-    <li><strong>Consentimento</strong>: anúncios personalizados e notificações; pode ser retirado a qualquer momento;</li>
-    <li><strong>Legítimo interesse</strong>: segurança, prevenção de fraude e de trapaça no ranking, diagnóstico de falhas;</li>
-    <li><strong>Cumprimento de obrigação legal</strong>: guarda dos registros de compra.</li>
-  </ul>
-
-  <h2>8. Transferência internacional</h2>
-  <p>A <strong>DGX Solutions Corp</strong> opera a partir dos Estados Unidos e nossos provedores (Supabase Inc. e Google LLC) podem armazenar e processar dados nos Estados Unidos e em outros países onde mantêm infraestrutura. Essas transferências se apoiam nas garantias contratuais e cláusulas-padrão de proteção de dados oferecidas por esses provedores (LGPD, art. 33 / GDPR SCCs).</p>
-
-  <h2>9. Por quanto tempo guardamos</h2>
-  <ul>
-    <li>Conta, perfil, salvamento na nuvem e ranking: enquanto a conta existir; são apagados quando você a exclui;</li>
-    <li>Registros de compra: pelo prazo indicado no item 6;</li>
-    <li>Dados locais: ficam no aparelho até você apagar os dados do app ou desinstalá-lo.</li>
-  </ul>
-
-  <h2>10. Seus direitos</h2>
-  <p>Pela LGPD (art. 18) você pode pedir: confirmação de que tratamos seus dados e acesso a eles; correção; anonimização, bloqueio ou eliminação de dados desnecessários; portabilidade; eliminação dos dados tratados com base no consentimento; informação sobre com quem compartilhamos; e revogação do consentimento. Se você estiver no Espaço Econômico Europeu ou no Reino Unido, a GDPR também lhe garante os direitos de limitar o tratamento e de não ficar sujeito a decisões só automatizadas (o Sweetry não toma decisões desse tipo).</p>
-  <p><strong>Direito de oposição:</strong> você pode se opor ao tratamento feito com base em legítimo interesse (item 7). Nesse caso, paramos o tratamento, salvo se houver motivo legítimo que prevaleça, como prevenir fraude ou nos defender em um processo.</p>
-  <p><strong>Não vendemos</strong> seus dados pessoais. Para exercer qualquer direito, escreva para o canal do item 13; respondemos em até 15 dias (LGPD) ou 30 dias (GDPR) e podemos pedir que você confirme sua identidade antes. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (<a href="https://www.gov.br/anpd" target="_blank" rel="noopener">ANPD</a>) ou à autoridade de proteção de dados do seu país.</p>
-
-  <h2>11. Segurança</h2>
-  <p>Os dados enviados à nuvem trafegam criptografados (HTTPS/TLS). No banco de dados, regras de acesso por usuário fazem com que cada conta só leia e altere os próprios dados, e as chaves administrativas ficam apenas nos servidores, nunca no aplicativo. Nenhum sistema é 100% seguro; se ocorrer um incidente de segurança que possa trazer risco ou dano relevante a você, avisaremos você e as autoridades competentes, como a lei exige.</p>
-
-  <h2>12. Alterações desta Política</h2>
-  <p>Podemos atualizar esta Política. A data no topo indica a versão em vigor. Mudanças relevantes serão avisadas no jogo antes de entrarem em vigor, e, se uma mudança exigir novo consentimento, pediremos esse consentimento de novo.</p>
-
-  <h2>13. Controlador, canal do encarregado e terceiros</h2>
-  <ul>
-    <li>Google Play &amp; AdMob: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a></li>
-    <li>Supabase: <a href="https://supabase.com/privacy" target="_blank" rel="noopener">supabase.com/privacy</a></li>
-    <li>Termos de Uso do Sweetry: <a href="terms.html">terms.html</a></li>
-    <li>Controlador: <strong>DGX Solutions Corp</strong> — Clermont, Flórida, EUA</li>
-    <li>Canal de comunicação com o titular e privacidade (DPO / LGPD, art. 41): <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a></li>
-  </ul>
-
-  <hr id="english">
-
-  <h1>Privacy Policy — Sweetry (English)</h1>
-  <div class="upd">Last updated: December 5, 2026 · App ID: <code>com.sweetry.app</code></div>
-
-  <p>This Privacy Policy describes how <strong>DGX Solutions Corp</strong>, a corporation organized in Florida, USA, and based in <strong>Clermont, FL, USA</strong> ("we", "us", the data controller), handles information when you use the game <strong>Sweetry</strong> on Android or Web/PWA.</p>
-
-  <div class="box">
-    <strong>Summary:</strong> You can play <strong>Sweetry offline with no account</strong> (progress stored strictly on your device). If you opt in to Cloud Save / Global Leaderboards, rewarded video ads, or in-app purchases, the services below are used strictly to power those features.
-  </div>
-
-  <h2>1. Data stored on your device</h2>
-  <p>To keep your progress offline, the game stores the following on your device (<code>localStorage</code> and <code>@capacitor/preferences</code>):</p>
-  <ul>
-    <li>Current level, stars, Endless Mode score, coins, gems, boosters, stickers, achievements and missions;</li>
-    <li>Language, audio (music/effects) and vibration preferences;</li>
-    <li>Local nickname and chosen avatar;</li>
-    <li>Optional local reminders (e.g. "lives full", "chest ready"): scheduled and shown by your device itself, never sent to servers, and you can turn them off in Android notification settings.</li>
-  </ul>
-  <p>Android may include this data in your Google Account automatic backup, depending on your device backup settings.</p>
-
-  <h2>2. Account, Cloud Save and Global Leaderboard (Supabase)</h2>
-  <p>Signing in is <strong>completely optional</strong>. If you choose to link an account to sync progress across devices or join the Global Leaderboard, we use <strong>Supabase</strong> (authentication and database, encrypted in transit over HTTPS/TLS) with these optional providers:</p>
-  <ul>
-    <li><strong>Google, Facebook, Apple, Email (one-time code)</strong> or <strong>Anonymous Guest</strong>;</li>
-    <li>Data processed in the cloud: unique user ID (UUID), email (when given by the provider or email sign-in), nickname (<code>display_name</code>), chosen avatar, a snapshot of your game progress (<code>cloud_saves</code>) and scores sent to the leaderboard (<code>leaderboard_scores</code>);</li>
-    <li>The Global Leaderboard only shows linked accounts (Google, Facebook, Apple or email). Nicknames go through an offensive-word filter, and any player can report a nickname; we record who reported, who was reported and when, for moderation only;</li>
-    <li>Your nickname, avatar, level and best score may be publicly visible on the in-game <strong>Global Leaderboard</strong>. We never show your email publicly.</li>
-  </ul>
-
-  <h2>3. Ads and consent (Google AdMob and UMP)</h2>
-  <p>The game may offer <strong>optional rewarded ads</strong> (e.g. extra moves, a life refill or doubled rewards) provided by <strong>Google AdMob</strong>.</p>
-  <ul>
-    <li>AdMob may collect device advertising identifiers (such as the Android Advertising ID), approximate IP address, crash diagnostics and ad interactions, to show ads, measure frequency and prevent fraud;</li>
-    <li>In the European Economic Area, the UK, Switzerland and wherever the law requires, we show Google's official <strong>UMP (User Messaging Platform)</strong> consent form, which you can review in <strong>Settings → Privacy / Ads</strong>;</li>
-    <li>In Brazil, personalized ads rely on your consent, which you can withdraw at any time by turning off ad personalization in Android settings (Google → Ads → delete advertising ID);</li>
-    <li>Ads are limited to the <strong>PG</strong> (parental guidance) content rating.</li>
-  </ul>
-
-  <h2>4. In-app purchases (Google Play Billing)</h2>
-  <p>Optional gem packs and the Premium Pass (Season Pass) are processed only by the <strong>Google Play Store</strong> (<code>Google Play Billing</code>).</p>
-  <ul>
-    <li>We <strong>never have access</strong> to credit card numbers, bank details or tax documents;</li>
-    <li>To prevent fraud and restore legitimate purchases, we verify the transaction token/receipt with the Google Play Developer API and store the receipt record (<code>order_id</code>, <code>product_id</code>, <code>purchase_token</code> and date) in the <code>iap_receipts</code> table;</li>
-    <li>Each receipt is linked to an account. If you don't have one yet, the game automatically creates a <strong>Guest</strong> account (no email) at the time of purchase, and your progress is then also saved in the cloud. You can delete it at any time in Profile → Delete my account;</li>
-    <li>Purchases refunded or charged back through Google Play are removed from the account (gems and Premium Pass).</li>
-  </ul>
-
-  <h2>5. Children's privacy</h2>
-  <p><strong>Sweetry</strong> is meant for a general audience aged 13 and over and <strong>is not directed at children under 13</strong>. We do not knowingly collect personal data from children. If you are a parent or guardian and believe a child has given us personal data, email <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> and we will delete it promptly.</p>
-  <p><strong>Age and ads:</strong> on first launch, the game asks only for your <strong>year of birth</strong>. We do not store the year: we store only a flag on your device saying whether you are under 18. Anyone under 18 (or in doubt about their age) sees <strong>only non-personalized ads</strong>, in every country, and the game tells Google AdMob that the user is below the age of consent. Anyone who enters an age under 13 cannot play. The information is given by you and is not verified, so if you are responsible for a minor, please supervise how the game is used.</p>
-
-  <h2>6. Account and data deletion</h2>
-  <p>You can access, correct or delete your personal data at any time:</p>
-  <ul>
-    <li><strong>Instant in-app deletion:</strong> open <strong>Profile → Delete my account</strong> or <strong>Settings → Delete account / data</strong>. This deletes your sign-in account, profile, cloud save, leaderboard scores and the local data on this device;</li>
-    <li><strong>Web / email deletion:</strong> follow the instructions on the <a href="delete-account.html">Account Deletion</a> page or email <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> (answered within 30 days);</li>
-    <li>Purchase records (<code>iap_receipts</code>) are <strong>pseudonymized</strong> when the account is deleted (unlinked from you, <code>user_id = NULL</code>; the order number still exists at Google Play) and kept only for tax and anti-fraud duties for <strong>7 years (US/IRS tax standard)</strong>, then deleted.</li>
-  </ul>
-
-  <h2>7. Legal bases (GDPR art. 6 / LGPD art. 7)</h2>
-  <ul>
-    <li><strong>Contract</strong> (providing the game you asked for): account, cloud save, leaderboard, delivery and restoration of purchases;</li>
-    <li><strong>Consent</strong>: personalized ads and notifications; you can withdraw it at any time;</li>
-    <li><strong>Legitimate interest</strong>: security, fraud and leaderboard-cheating prevention, crash diagnostics;</li>
-    <li><strong>Legal obligation</strong>: keeping purchase records.</li>
-  </ul>
-
-  <h2>8. International transfers</h2>
-  <p><strong>DGX Solutions Corp</strong> operates from the United States, and our providers (Supabase Inc. and Google LLC) may store and process data in the United States and other countries where they have infrastructure. These transfers rely on the contractual safeguards and standard data-protection clauses offered by those providers (GDPR Standard Contractual Clauses / LGPD art. 33).</p>
-
-  <h2>9. How long we keep data</h2>
-  <ul>
-    <li>Account, profile, cloud save and leaderboard: while the account exists; deleted when you delete it;</li>
-    <li>Purchase records: for the period stated in section 6;</li>
-    <li>Local data: stays on your device until you clear the app's data or uninstall it.</li>
-  </ul>
-
-  <h2>10. Your rights</h2>
-  <p>Depending on where you live (for example under the GDPR, the LGPD or US state privacy laws), you may ask us to: confirm whether we process your data and give you access to it; correct it; delete it; restrict its processing; give you a portable copy; tell you who we share it with; and withdraw your consent. Sweetry makes no decisions about you based solely on automated processing.</p>
-  <p><strong>Right to object:</strong> you can object to processing based on legitimate interest (section 7). We will then stop, unless there is an overriding legitimate reason, such as preventing fraud or defending a legal claim.</p>
-  <p>We <strong>do not sell</strong> your personal data. To exercise any right, write to the contact in section 13; we answer within 30 days and may ask you to confirm your identity first. You may also complain to your local data protection authority (in Brazil, the <a href="https://www.gov.br/anpd" target="_blank" rel="noopener">ANPD</a>).</p>
-
-  <h2>11. Security</h2>
-  <p>Data sent to the cloud is encrypted in transit (HTTPS/TLS). In the database, per-user access rules ensure each account can only read and change its own data, and administrative keys are kept only on servers, never in the app. No system is 100% secure; if a security incident may create a significant risk or harm to you, we will notify you and the relevant authorities as the law requires.</p>
-
-  <h2>12. Changes to this Policy</h2>
-  <p>We may update this Policy. The date at the top shows the current version. We will announce material changes in the game before they take effect, and if a change requires new consent, we will ask for it again.</p>
-
-  <h2>13. Controller, contact and third parties</h2>
-  <ul>
-    <li>Google Play &amp; AdMob: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a></li>
-    <li>Supabase: <a href="https://supabase.com/privacy" target="_blank" rel="noopener">supabase.com/privacy</a></li>
-    <li>Sweetry Terms of Use: <a href="terms.html">terms.html</a></li>
-    <li>Controller: <strong>DGX Solutions Corp</strong> — Clermont, FL, USA</li>
-    <li>Privacy contact (data protection officer / LGPD art. 41): <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a></li>
-  </ul>
-
-  <footer>© 2026 DGX Solutions Corp · Sweetry. All rights reserved.</footer>
-</div>
+<script>
+var I18N = {
+  en: {
+    nav_dl:'Download Free', pill:'✨ 100% FREE • ZERO FORCED ADS • 120Hz SMOOTH',
+    hero_title:'Sweetry: The Sweet Kingdom',
+    hero_sub:'Match 3D treats with Pandi & Mel across 104 handcrafted levels and 8 magical worlds — silky-smooth combos, offline play, and no annoying pop-up ads.',
+    cta_play:'Get it FREE on Google Play', cta_see:'See Gameplay ↓',
+    b1:'Handcrafted Levels', b2:'Forced Ads Between Levels', b3:'Silky-Smooth Combo Engine', b4:'Playable Offline',
+    sc_h:'Explore the Sweet Kingdom', sc_p:'Vibrant 3D treats, explosive specials, adorable mascots, and cozy rewards.',
+    f_h:'Why Players Love Sweetry', f_p:'Built for pure match-3 joy — respect for your time, battery, and fun.',
+    f1t:'Explosive 120Hz Combos', f1p:'Chain Striped Candies, Wrapped Bombs, Rainbow Choco Orbs, Flying Fish, and Sweet UFOs with ultra-fluid visual effects.',
+    f2t:'Zero Forced Ads', f2p:'No pop-up interstitials interrupting your flow. Rewarded videos are 100% optional when you want extra moves or doubled chests.',
+    f3t:'8 Magical Worlds', f3p:'Travel with Pandi and Mel through Sugar Meadow, Caramel Valley, Snow Frost, Starlight Choco, and beyond.',
+    f4t:'Play Offline Anytime', f4p:'No Wi-Fi needed on flights, commutes, or breaks — with optional Google Cloud Save and Global Leaderboard when online.',
+    f5t:'Daily Chests & Events', f5p:'Claim daily bonuses, unlock Star Chests, collect Sweet Album cards, and climb seasonal Candy Rush rewards.',
+    f6t:'Meet Pandi & Mel', f6p:'Your cheerful mascots cheer every epic combo, celebrate victories, and keep the Sweet Kingdom alive.',
+    end_h:'Ready to Crush Some Sweets?', end_p:'Download Sweetry free on Android right now and join the Sweet Kingdom!',
+    sh_btn:'💌 Share with Friends', ct_btn:'✉️ Support / Press',
+    lk_priv:'Privacy Policy', lk_terms:'Terms of Use', lk_del:'Delete Account & Data',
+    sh_msg:'Come play Sweetry: The Sweet Kingdom with me! Free Match-3 with zero forced ads 🍬✨',
+    sh_copied:'Link copied! Share it with your friends 🍬'
+  },
+  pt: {
+    nav_dl:'Baixar Grátis', pill:'✨ 100% GRÁTIS • ZERO ANÚNCIOS FORÇADOS • 120Hz',
+    hero_title:'Sweetry: O Reino dos Doces',
+    hero_sub:'Combine doces 3D com Pandi e Mel em 104 fases artesanais e 8 mundos mágicos — combos ultrafluidos, jogo offline e sem anúncios chatos interrompendo.',
+    cta_play:'Baixar GRÁTIS na Google Play', cta_see:'Ver Gameplay ↓',
+    b1:'Fases Artesanais', b2:'Anúncios Forçados entre Fases', b3:'Motor Fluido em 120Hz', b4:'Jogue Offline',
+    sc_h:'Explore o Reino dos Doces', sc_p:'Doces 3D vibrantes, especiais explosivos, mascotes carismáticos e recompensas diárias.',
+    f_h:'Por que os jogadores amam Sweetry', f_p:'Feito para diversão pura de Match-3 — respeitando seu tempo e sua partida.',
+    f1t:'Combos Explosivos em 120Hz', f1p:'Encadeie Doces Listrados, Embrulhados, Bomba Choco, Peixinhos e Disco Doce com efeitos visuais superfluidos.',
+    f2t:'Zero Anúncios Forçados', f2p:'Nenhum vídeo obrigatório entre fases. Os anúncios premiados são 100% opcionais quando você quiser jogadas extras ou dobrar baús.',
+    f3t:'8 Mundos Mágicos', f3p:'Viaje com Pandi e Mel pela Campina de Açúcar, Vale do Caramelo, Neve Gelada, Noite de Chocolate e muito mais.',
+    f4t:'Jogue Offline Onde Quiser', f4p:'Não precisa de internet para jogar — e quando estiver online, salve na nuvem com Google e dispute o Ranking Global.',
+    f5t:'Baús Diários e Eventos', f5p:'Resgate bônus diários, abra Baús de Estrelas, complete o Álbum Doce e suba nos eventos da temporada.',
+    f6t:'Conheça Pandi e Mel', f6p:'Os mascotes vibram a cada combo épico, comemoram suas vitórias e dão vida ao Reino dos Doces.',
+    end_h:'Pronto para explodir combos doces?', end_p:'Baixe Sweetry grátis no Android agora mesmo e entre no Reino dos Doces!',
+    sh_btn:'💌 Compartilhar com Amigos', ct_btn:'✉️ Suporte / Contato',
+    lk_priv:'Política de Privacidade', lk_terms:'Termos de Uso', lk_del:'Excluir Conta e Dados',
+    sh_msg:'Vem jogar Sweetry: O Reino dos Doces comigo! Match-3 grátis e sem anúncios forçados 🍬✨',
+    sh_copied:'Link copiado! Envie para seus amigos 🍬'
+  },
+  es: {
+    nav_dl:'Descargar Gratis', pill:'✨ 100% GRATIS • CERO ANUNCIOS FORZADOS • 120Hz',
+    hero_title:'Sweetry: Reino de los Dulces',
+    hero_sub:'¡Combina dulces 3D con Pandi y Mel en 104 niveles y 8 mundos mágicos! Combos ultrafluidos, juego sin conexión y sin anuncios molestos.',
+    cta_play:'Descargar GRATIS en Google Play', cta_see:'Ver Gameplay ↓',
+    b1:'Niveles Artesanales', b2:'Anuncios Forzados', b3:'Motor Fluido 120Hz', b4:'Juega Sin Conexión',
+    sc_h:'Explora el Reino de los Dulces', sc_p:'Dulces 3D vibrantes, combos explosivos, mascotas adorables y premios diarios.',
+    f_h:'Por qué aman Sweetry', f_p:'Diseñado para pura diversión Match-3 sin interrupciones.',
+    f1t:'Combos Explosivos en 120Hz', f1p:'Combina Rayados, Bombas, Bomba Choco, Peces y OVNI Dulce con efectos increíbles.',
+    f2t:'Cero Anuncios Forzados', f2p:'Sin videos obligatorios entre niveles. Los videos con recompensa son 100% opcionales.',
+    f3t:'8 Mundos Mágicos', f3p:'Viaja con Pandi y Mel por praderas de azúcar, valles de caramelo y castillos encantados.',
+    f4t:'Juega Sin Conexión', f4p:'Sin necesidad de Wi-Fi, con guardado opcional en la nube y ranking global.',
+    f5t:'Cofres Diarios y Eventos', f5p:'Reclama premios diarios, abre cofres de estrellas y completa colecciones.',
+    f6t:'Conoce a Pandi y Mel', f6p:'Tus mascotas celebran cada combo épico y dan vida al Reino de los Dulces.',
+    end_h:'¿Listo para combinar dulces?', end_p:'¡Descarga Sweetry gratis en Android ahora y empieza a jugar!',
+    sh_btn:'💌 Compartir con Amigos', ct_btn:'✉️ Soporte / Prensa',
+    lk_priv:'Política de Privacidad', lk_terms:'Términos de Uso', lk_del:'Eliminar Cuenta y Datos',
+    sh_msg:'¡Ven a jugar Sweetry: Reino de los Dulces conmigo! Match-3 gratis y sin anuncios forzados 🍬✨',
+    sh_copied:'¡Enlace copiado! Compártelo con tus amigos 🍬'
+  }
+};
+var CUR_LANG = 'en';
+function setLang(l){
+  CUR_LANG = I18N[l] ? l : 'en';
+  document.documentElement.lang = CUR_LANG === 'pt' ? 'pt-BR' : (CUR_LANG === 'es' ? 'es' : 'en');
+  var d = I18N[CUR_LANG];
+  document.querySelectorAll('[data-i]').forEach(function(el){ var k = el.getAttribute('data-i'); if (d[k]) el.textContent = d[k]; });
+  var imgLang = CUR_LANG === 'pt' ? 'pt' : 'en';
+  document.querySelectorAll('img[data-shot]').forEach(function(img){ img.src = 'media/' + img.getAttribute('data-shot') + '-' + imgLang + '.webp'; });
+  document.querySelectorAll('.lang-pills button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-l') === CUR_LANG); });
+}
+function shareSite(){
+  var d = I18N[CUR_LANG], u = 'https://sweetrygame.github.io/?go=play&src=web_share';
+  if (navigator.share) { navigator.share({ title: d.hero_title, text: d.sh_msg, url: u }).catch(function(){}); }
+  else if (navigator.clipboard) { navigator.clipboard.writeText(d.sh_msg + ' ' + u).then(function(){ alert(d.sh_copied); }).catch(function(){}); }
+}
+(function(){
+  var n = (navigator.language || 'en').toLowerCase();
+  setLang(n.startsWith('pt') ? 'pt' : (n.startsWith('es') ? 'es' : 'en'));
+})();
+</script>
 </body>
 </html>

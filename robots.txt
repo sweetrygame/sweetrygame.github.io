@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /ota/
+Sitemap: https://sweetrygame.github.io/sitemap.xml
