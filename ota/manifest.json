@@ -2,11 +2,8 @@
   "schema": 1,
   "targets": {
     "10": {
-      "version": "1.0.9-ota6",
-      "url": "https://sweetrygame.github.io/ota/1.0.9-ota6.zip",
-      "checksum": "124a68c198e649d73ce126a34bd2ee461f36f0dbff1d6a03917657613e131a03",
-      "size": 27768724,
-      "created": "2026-12-12T03:25:34Z"
+      "version": "1.0.9",
+      "created": "2026-12-12T03:26:45Z"
     }
   }
 }
