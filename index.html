@@ -228,6 +228,11 @@
   .foot-links a{text-decoration:none; font-weight:700; color:var(--ink)}
   .foot-links a:hover{color:var(--rose)}
 
+  /* Trailer */
+  .vid-wrap{max-width:860px;margin:0 auto;background:#1a0c38;padding:10px;border-radius:26px;border:3px solid #fff;box-shadow:0 22px 52px rgba(72,14,62,.24)}
+  .vid-box{position:relative;width:100%;aspect-ratio:16/9;border-radius:18px;overflow:hidden}
+  .vid-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
   @media (max-width:920px){
     .shots{grid-template-columns:repeat(3,1fr)}
     .feats{grid-template-columns:repeat(2,1fr)}
@@ -275,7 +280,7 @@
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.61 1.814L13.793 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734c0-.382.218-.72.61-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.198l2.807 1.626a1 1 0 0 1 0 1.73l-2.808 1.626L15.206 12l2.492-2.491zM5.864 2.658L16.8 8.99l-2.302 2.302-8.634-8.634z"/></svg>
             <span data-i="cta_play">Get it FREE on Google Play</span>
           </a>
-          <a class="btn-sec" href="#screens" data-i="cta_see">See Gameplay ↓</a>
+          <a class="btn-sec" href="#trailer" data-i="cta_see">Watch Trailer ▶</a>
         </div>
       </div>
     </div>
@@ -286,6 +291,18 @@
     <div class="badge"><div class="num">0</div><div class="lbl" data-i="b2">Forced Ads Between Levels</div></div>
     <div class="badge"><div class="num">120Hz</div><div class="lbl" data-i="b3">Silky-Smooth Combo Engine</div></div>
     <div class="badge"><div class="num">100%</div><div class="lbl" data-i="b4">Playable Offline</div></div>
+  </section>
+
+  <section class="sec" id="trailer">
+    <div class="sec-head">
+      <h2 data-i="tr_h">Official Gameplay Trailer</h2>
+      <p data-i="tr_p">Watch Pandi &amp; Mel in action — 120Hz combos, 8 magical worlds &amp; zero forced ads.</p>
+    </div>
+    <div class="vid-wrap">
+      <div class="vid-box">
+        <iframe id="yt-trailer" src="https://www.youtube.com/embed/N2yLDeFrLP8?rel=0" title="Sweetry Official Gameplay Trailer" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+    </div>
   </section>
 
   <section class="sec" id="screens">
@@ -351,7 +368,8 @@ var I18N = {
     nav_dl:'Download Free', pill:'✨ 100% FREE • ZERO FORCED ADS • 120Hz SMOOTH',
     hero_title:'Sweetry: The Sweet Kingdom',
     hero_sub:'Match delicious treats with Pandi & Mel across 104 handcrafted levels and 8 magical worlds — silky-smooth combos, offline play, and no annoying pop-up ads.',
-    cta_play:'Get it FREE on Google Play', cta_see:'See Gameplay ↓',
+    cta_play:'Get it FREE on Google Play', cta_see:'Watch Trailer ▶',
+    tr_h:'Official Gameplay Trailer', tr_p:'Watch Pandi & Mel in action — 120Hz combos, 8 magical worlds & zero forced ads.',
     b1:'Handcrafted Levels', b2:'Forced Ads Between Levels', b3:'Silky-Smooth Combo Engine', b4:'Playable Offline',
     sc_h:'Explore the Sweet Kingdom', sc_p:'Vibrant sweet treats, explosive specials, adorable mascots, and cozy rewards.',
     f_h:'Why Players Love Sweetry', f_p:'Built for pure puzzle joy — respect for your time, battery, and fun.',
@@ -371,7 +389,8 @@ var I18N = {
     nav_dl:'Baixar Grátis', pill:'✨ 100% GRÁTIS • ZERO ANÚNCIOS FORÇADOS • 120Hz',
     hero_title:'Sweetry: O Reino dos Doces',
     hero_sub:'Combine doces deliciosos com Pandi e Mel em 104 fases artesanais e 8 mundos mágicos — combos ultrafluidos, jogo offline e sem anúncios chatos interrompendo.',
-    cta_play:'Baixar GRÁTIS na Google Play', cta_see:'Ver Gameplay ↓',
+    cta_play:'Baixar GRÁTIS na Google Play', cta_see:'Ver Trailer ▶',
+    tr_h:'Trailer Oficial do Jogo', tr_p:'Veja Pandi e Mel em ação — combos em 120Hz, 8 mundos mágicos e zero anúncios forçados.',
     b1:'Fases Artesanais', b2:'Anúncios Forçados entre Fases', b3:'Motor Fluido em 120Hz', b4:'Jogue Offline',
     sc_h:'Explore o Reino dos Doces', sc_p:'Doces vibrantes, especiais explosivos, mascotes carismáticos e recompensas diárias.',
     f_h:'Por que os jogadores amam Sweetry', f_p:'Feito para diversão pura — respeitando seu tempo e sua partida.',
@@ -391,7 +410,8 @@ var I18N = {
     nav_dl:'Descargar Gratis', pill:'✨ 100% GRATIS • CERO ANUNCIOS FORZADOS • 120Hz',
     hero_title:'Sweetry: Reino de los Dulces',
     hero_sub:'¡Combina dulces deliciosos con Pandi y Mel en 104 niveles y 8 mundos mágicos! Combos ultrafluidos, juego sin conexión y sin anuncios molestos.',
-    cta_play:'Descargar GRATIS en Google Play', cta_see:'Ver Gameplay ↓',
+    cta_play:'Descargar GRATIS en Google Play', cta_see:'Ver Tráiler ▶',
+    tr_h:'Tráiler Oficial del Juego', tr_p:'Mira a Pandi y Mel en acción — combos en 120Hz, 8 mundos mágicos y cero anuncios forzados.',
     b1:'Niveles Artesanales', b2:'Anuncios Forzados', b3:'Motor Fluido 120Hz', b4:'Juega Sin Conexión',
     sc_h:'Explora el Reino de los Dulces', sc_p:'Dulces vibrantes, combos explosivos, mascotas adorables y premios diarios.',
     f_h:'Por qué aman Sweetry', f_p:'Diseñado para pura diversión sin interrupciones.',
