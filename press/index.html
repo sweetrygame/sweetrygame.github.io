@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>Sweetry — Press &amp; Creator Kit | Kit de Imprensa e Criadores</title>
+<meta name="description" content="Official Sweetry Press & Creator Kit: HD logos, key art, gameplay screenshots, official trailers, monetization permission, and creator UTM links.">
+<meta name="theme-color" content="#240b4c">
+<link rel="canonical" href="https://sweetrygame.github.io/press/">
+<link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Lilita+One&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sweetry: The Sweet Kingdom">
+<meta property="og:url" content="https://sweetrygame.github.io/press/">
+<meta property="og:title" content="Sweetry — Official Press & Creator Kit">
+<meta property="og:description" content="Logos, key art, HD screenshots, trailers, and full monetization permission for YouTubers, TikTokers, streamers, and press.">
+<meta property="og:image" content="https://sweetrygame.github.io/media/og-cover.jpg">
+
+<style>
+  :root{
+    --bg1:#2a0e57; --bg2:#150733; --ink:#f8f2ff; --mut:#dccdff;
+    --rose:#ff5ca8; --gold:#ffe066; --gold2:#ffb01f; --green:#18d46c; --green2:#009c48;
+    --cyan:#40dcff; --mint:#3ef29d; --card:rgba(44,16,90,.92); --bdr:rgba(255,224,102,.32);
+    --shadow:0 18px 46px rgba(8,2,22,.45);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;color-scheme:dark}
+  body{
+    font-family:'Nunito',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:radial-gradient(circle at 18% 8%, #34126b 0%, #1d0a42 46%, #110629 100%) fixed;
+    color:var(--ink); line-height:1.55; overflow-x:hidden;
+  }
+  a{color:inherit}
+
+  /* Header */
+  .nav-bar{
+    position:sticky; top:0; z-index:40;
+    backdrop-filter:blur(16px); background:rgba(22,8,48,.88);
+    border-bottom:1.5px solid rgba(255,224,102,.24);
+  }
+  .nav-in{
+    max-width:1120px; margin:0 auto; padding:12px 18px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:center; gap:10px; text-decoration:none}
+  .brand img{width:42px; height:42px; border-radius:12px; border:2px solid rgba(255,224,102,.55); box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  .brand span{
+    font-family:'Lilita One','Fredoka',cursive; font-size:27px; letter-spacing:.6px;
+    background:linear-gradient(180deg,#fff8c4 0%,#ffd43b 52%,#ff9b19 100%);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 3px 0 #420c38);
+  }
+  .nav-right{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .nav-back{
+    text-decoration:none; font-family:'Fredoka',sans-serif; font-weight:600; font-size:13.5px; color:#f3ebff;
+    background:rgba(255,255,255,.1); border:1.5px solid rgba(255,224,102,.32);
+    padding:7px 14px; border-radius:999px; transition:background .15s;
+  }
+  .nav-back:hover{background:rgba(255,255,255,.2)}
+  .lang-pills{display:inline-flex; background:rgba(255,255,255,.1); border:1.5px solid rgba(255,224,102,.32); border-radius:999px; padding:3px}
+  .lang-pills button{
+    border:none; background:transparent; color:#e5dbff; font-family:'Fredoka',sans-serif; font-weight:600; font-size:12.5px;
+    padding:5px 11px; border-radius:999px; cursor:pointer; transition:.15s;
+  }
+  .lang-pills button.on{background:linear-gradient(180deg,#ff6ab3,#ff2d78); color:#fff; box-shadow:0 2px 8px rgba(255,45,120,.45)}
+  .btn-mini{
+    display:inline-flex; align-items:center; gap:8px;
+    text-decoration:none; font-family:'Fredoka',sans-serif; font-weight:700; font-size:13.5px; color:#fff;
+    background:linear-gradient(180deg,#18d46c,#009c48);
+    padding:7px 15px 7px 9px; border-radius:999px; box-shadow:0 4px 0 #046835, 0 8px 18px rgba(0,184,92,.35);
+    border:1.5px solid rgba(255,255,255,.45); transition:transform .12s;
+  }
+  .btn-mini:hover{transform:translateY(-1px)}
+  .play-ic-sm{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:24px; height:24px; border-radius:7px; background:#ffffff;
+    box-shadow:0 1px 4px rgba(0,0,0,.22); flex-shrink:0;
+  }
+  .play-ic-sm svg{width:15px; height:15px; display:block}
+
+  /* Hero */
+  .hero{max-width:1120px; margin:24px auto 0; padding:0 18px}
+  .hero-box{
+    position:relative; border-radius:30px; overflow:hidden; padding:38px 28px; text-align:center;
+    background:linear-gradient(155deg, rgba(64,22,120,.94) 0%, rgba(34,11,72,.96) 55%, rgba(88,18,86,.92) 100%);
+    box-shadow:0 24px 60px rgba(8,2,24,.55); border:3px solid rgba(255,230,140,.55);
+  }
+  .pill-top{
+    display:inline-flex; align-items:center; gap:8px; margin-bottom:12px;
+    padding:6px 16px; border-radius:999px; font-family:'Fredoka',sans-serif; font-size:13px; font-weight:600; letter-spacing:.4px;
+    color:#fff4bf; background:rgba(22,8,48,.65); border:1.5px solid rgba(255,224,102,.52);
+  }
+  .hero-box h1{
+    font-family:'Lilita One','Fredoka',cursive; font-size:clamp(30px, 4.4vw, 48px); font-weight:400; line-height:1.1; letter-spacing:.8px;
+    background:linear-gradient(180deg,#ffffff 0%,#ffe97d 55%,#ffb01f 100%);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 4px 0 #3d0934) drop-shadow(0 8px 18px rgba(0,0,0,.5));
+  }
+  .hero-box p.sub{
+    margin:12px auto 22px; font-size:clamp(15px, 2vw, 18px); color:#f2e7ff;
+    max-width:740px; font-weight:700;
+  }
+  .cta-row{display:flex; flex-wrap:wrap; gap:12px; justify-content:center; align-items:center}
+  .btn-play{
+    display:inline-flex; align-items:center; gap:12px; text-decoration:none; color:#fff;
+    font-family:'Fredoka','Nunito',sans-serif; font-weight:700; font-size:17px; letter-spacing:.2px;
+    padding:11px 24px 11px 13px; border-radius:999px;
+    background:linear-gradient(180deg,#1be072 0%, #009c48 100%);
+    box-shadow:0 6px 0 #046933, 0 14px 30px rgba(0,200,95,.42);
+    border:2px solid rgba(255,255,255,.65); text-shadow:0 2px 4px rgba(0,45,18,.45); transition:transform .14s;
+  }
+  .btn-play:hover{transform:translateY(-2px)}
+  .play-ic{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:34px; height:34px; border-radius:10px; background:#ffffff;
+    box-shadow:0 2px 6px rgba(0,0,0,.22); flex-shrink:0;
+  }
+  .play-ic svg{width:20px; height:20px; display:block}
+  .btn-sec{
+    display:inline-flex; align-items:center; gap:8px; text-decoration:none; color:#fff; cursor:pointer;
+    font-family:'Fredoka',sans-serif; font-weight:600; font-size:15px; padding:13px 20px; border-radius:999px;
+    background:rgba(255,255,255,.14); border:1.5px solid rgba(255,224,102,.48);
+    transition:background .15s, transform .12s;
+  }
+  .btn-sec:hover{background:rgba(255,255,255,.24); transform:translateY(-1px)}
+  .copy-feedback{
+    margin-top:10px; min-height:22px; font-family:'Fredoka',sans-serif; font-size:14px; color:#3ef29d; font-weight:600;
+  }
+
+  /* Sections */
+  .sec{max-width:1120px; margin:48px auto 0; padding:0 18px}
+  .sec-head{text-align:center; margin-bottom:24px}
+  .sec-head h2{
+    font-family:'Lilita One','Fredoka',cursive; font-size:clamp(26px,3.8vw,38px); font-weight:400; letter-spacing:.6px;
+    color:#ffe066; text-shadow:0 4px 0 #3f0e4d, 0 8px 22px rgba(255,196,0,.26);
+  }
+  .sec-head p{color:#dccdff; font-size:16px; margin-top:6px; font-weight:700}
+
+  /* Two column grid (Fact sheet + Monetization) */
+  .two-col{display:grid; grid-template-columns:1.15fr 0.85fr; gap:18px}
+  .panel{
+    background:linear-gradient(180deg,rgba(56,22,106,.92) 0%, rgba(28,10,60,.96) 100%);
+    border:2px solid rgba(255,224,102,.32); border-radius:24px; padding:24px 22px;
+    box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .panel h3{
+    font-family:'Lilita One','Fredoka',cursive; font-size:24px; font-weight:400; letter-spacing:.4px;
+    color:#ffe066; margin-bottom:14px; text-shadow:0 2px 0 #350a42;
+  }
+  .facts{list-style:none; display:grid; gap:10px}
+  .facts li{
+    display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap;
+    padding-bottom:9px; border-bottom:1px dashed rgba(255,224,102,.2); font-size:14.5px;
+  }
+  .facts li:last-child{border-bottom:none; padding-bottom:0}
+  .facts .k{color:#40dcff; font-family:'Fredoka',sans-serif; font-weight:600}
+  .facts .v{color:#fff7ff; font-weight:700; text-align:right}
+  .facts .v a{color:#3ef29d; text-decoration:none}
+  .facts .v a:hover{text-decoration:underline}
+
+  .perm-badge{
+    display:inline-block; padding:5px 12px; border-radius:999px; margin-bottom:12px;
+    font-family:'Fredoka',sans-serif; font-size:12.5px; font-weight:700;
+    background:rgba(62,242,157,.16); color:#3ef29d; border:1.5px solid rgba(62,242,157,.45);
+  }
+  .perm-box p{color:#e8dcff; font-size:15px; font-weight:600; margin-bottom:12px}
+  .perm-list{list-style:none; display:grid; gap:8px; margin-bottom:16px}
+  .perm-list li{font-size:14px; color:#f7f0ff; font-weight:700}
+
+  /* Trailer */
+  .vid-wrap{max-width:860px;margin:0 auto;background:#1a0c38;padding:10px;border-radius:26px;border:3px solid rgba(255,230,140,.6);box-shadow:0 22px 52px rgba(8,2,24,.55)}
+  .vid-box{position:relative;width:100%;aspect-ratio:16/9;border-radius:18px;overflow:hidden}
+  .vid-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .vid-links{display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:16px}
+
+  /* Assets grid */
+  .assets-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:16px}
+  .asset-card{
+    background:linear-gradient(180deg,rgba(56,22,106,.9) 0%, rgba(28,10,60,.95) 100%);
+    border:2px solid rgba(196,155,255,.32); border-radius:22px; padding:16px;
+    display:flex; flex-direction:column; gap:12px; box-shadow:0 12px 28px rgba(8,2,22,.35);
+  }
+  .asset-thumb{
+    height:150px; border-radius:15px; overflow:hidden; background:rgba(16,5,38,.78);
+    display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,224,102,.2);
+  }
+  .asset-thumb img{max-width:100%; max-height:100%; object-fit:contain; display:block}
+  .asset-thumb img.cover{width:100%; height:100%; object-fit:cover}
+  .asset-meta{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .asset-meta h4{font-family:'Fredoka',sans-serif; font-size:16px; color:#ffe066}
+  .asset-meta span{font-size:12.5px; color:#cbb8f0; font-weight:700}
+  .btn-dl{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none;
+    font-family:'Fredoka',sans-serif; font-weight:600; font-size:13.5px; color:#fff;
+    background:linear-gradient(180deg,#ff6ab3,#d81f75); padding:9px 14px; border-radius:12px;
+    border:1.5px solid rgba(255,255,255,.35); transition:transform .12s;
+  }
+  .btn-dl:hover{transform:translateY(-1px)}
+
+  /* Screenshots */
+  .shots{display:grid; grid-template-columns:repeat(5,1fr); gap:14px}
+  .shot-card{
+    background:rgba(255,255,255,.1); padding:8px; border-radius:20px; border:2px solid rgba(255,224,102,.32);
+    display:flex; flex-direction:column; gap:8px; box-shadow:var(--shadow);
+  }
+  .shot-card img{width:100%; height:auto; display:block; border-radius:14px}
+
+  /* Copyable pitch cards */
+  .copy-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:16px}
+  .copy-card{
+    background:linear-gradient(180deg,rgba(56,22,106,.9) 0%, rgba(28,10,60,.95) 100%);
+    border:2px solid rgba(64,220,255,.32); border-radius:22px; padding:20px;
+    display:flex; flex-direction:column; justify-content:space-between; gap:12px;
+  }
+  .copy-card h4{font-family:'Fredoka',sans-serif; font-size:18px; color:#40dcff}
+  .copy-pre{
+    background:rgba(14,5,32,.75); border:1px solid rgba(255,255,255,.16); border-radius:14px;
+    padding:12px 14px; font-size:13.5px; color:#f4ecff; white-space:pre-wrap; word-break:break-word;
+  }
+
+  /* Footer */
+  footer{
+    max-width:1120px; margin:48px auto 34px; padding:20px 18px 0;
+    border-top:2px dashed rgba(255,224,102,.28); text-align:center; color:#cbb8f0; font-size:13.5px;
+  }
+  .foot-links{display:flex; justify-content:center; gap:16px; flex-wrap:wrap; margin-bottom:10px}
+  .foot-links a{text-decoration:none; font-weight:700; color:#fff2c2}
+  .foot-links a:hover{color:#40dcff}
+
+  @media (max-width:920px){
+    .two-col,.copy-grid{grid-template-columns:1fr}
+    .assets-grid{grid-template-columns:repeat(2,1fr)}
+    .shots{grid-template-columns:repeat(3,1fr)}
+  }
+  @media (max-width:640px){
+    .assets-grid{grid-template-columns:1fr}
+    .shots{grid-template-columns:repeat(2,1fr)}
+    .btn-mini{display:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="nav-bar">
+  <div class="nav-in">
+    <a class="brand" href="../">
+      <img src="../media/icon-512.png" alt="Sweetry icon" width="40" height="40">
+      <span>Sweetry</span>
+    </a>
+    <div class="nav-right">
+      <a class="nav-back" href="../" data-i="nav_home">← Back to Site</a>
+      <div class="lang-pills" role="group" aria-label="Language">
+        <button type="button" data-l="en" onclick="setLang('en')">EN</button>
+        <button type="button" data-l="pt" onclick="setLang('pt')">PT</button>
+        <button type="button" data-l="es" onclick="setLang('es')">ES</button>
+      </div>
+      <a class="btn-mini" href="https://play.google.com/store/apps/details?id=com.sweetry.app&referrer=utm_source%3Dpress_kit%26utm_medium%3Dnav" target="_blank" rel="noopener"><span class="play-ic-sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#00D2FF" d="M3.61 1.81L13.79 12 3.61 22.19a.99.99 0 0 1-.61-.92V2.73c0-.38.22-.72.61-.92z"/><path fill="#00F076" d="M16.5 9.29L5.16 2.24c-.58-.36-1.15-.53-1.55-.43L13.79 12l2.71-2.71z"/><path fill="#FFCE00" d="M16.5 14.71L13.79 12l2.71-2.71 4.67 2.71c.96.55.96 1.45 0 2l-4.67 2.71z"/><path fill="#FF3A44" d="M16.5 14.71L13.79 12 3.61 22.19c.4.1.97-.07 1.55-.43L16.5 14.71z"/></svg></span><span data-i="nav_dl">Download Free</span></a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-box">
+      <div class="pill-top" data-i="pill">🎬 OFFICIAL PRESS &amp; CREATOR KIT • ASSETS &amp; VIDEOS</div>
+      <h1 data-i="hero_title">Sweetry Press &amp; Creator Kit</h1>
+      <p class="sub" data-i="hero_sub">Everything YouTubers, TikTokers, Instagram creators, and journalists need to cover Sweetry: The Sweet Kingdom — HD logos, key art, screenshots, trailers, and tracking link.</p>
+      <div class="cta-row">
+        <a class="btn-play" href="https://play.google.com/store/apps/details?id=com.sweetry.app&referrer=utm_source%3Dpress_kit%26utm_medium%3Dhero" target="_blank" rel="noopener">
+          <span class="play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#00D2FF" d="M3.61 1.81L13.79 12 3.61 22.19a.99.99 0 0 1-.61-.92V2.73c0-.38.22-.72.61-.92z"/><path fill="#00F076" d="M16.5 9.29L5.16 2.24c-.58-.36-1.15-.53-1.55-.43L13.79 12l2.71-2.71z"/><path fill="#FFCE00" d="M16.5 14.71L13.79 12l2.71-2.71 4.67 2.71c.96.55.96 1.45 0 2l-4.67 2.71z"/><path fill="#FF3A44" d="M16.5 14.71L13.79 12 3.61 22.19c.4.1.97-.07 1.55-.43L16.5 14.71z"/></svg></span>
+          <span data-i="cta_play">Get it FREE on Google Play</span>
+        </a>
+        <button type="button" class="btn-sec" onclick="copyText('https://sweetrygame.github.io/?go=play&src=creator','creator-msg')" data-i="btn_copy_utm">🔗 Copy Creator Link</button>
+        <a class="btn-sec" href="mailto:sweetrygame@gmail.com?subject=Sweetry%20Creator%20Collab" data-i="btn_contact">✉️ Contact / Collab</a>
+      </div>
+      <div class="copy-feedback" id="creator-msg" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="two-col">
+      <div class="panel">
+        <h3 data-i="fs_h">📋 Fact Sheet</h3>
+        <ul class="facts">
+          <li><span class="k" data-i="k_title">Game Title</span><span class="v" data-i="v_title">Sweetry: The Sweet Kingdom</span></li>
+          <li><span class="k" data-i="k_dev">Studio</span><span class="v">Sweetry Studios · DGX Solutions Corp</span></li>
+          <li><span class="k" data-i="k_plat">Platform</span><span class="v">Android (Google Play)</span></li>
+          <li><span class="k" data-i="k_price">Price</span><span class="v" data-i="v_price">100% Free · Zero forced ads</span></li>
+          <li><span class="k" data-i="k_feat">Highlights</span><span class="v" data-i="v_feat">104 levels · 8 worlds · 120Hz · Offline</span></li>
+          <li><span class="k" data-i="k_lang">Languages</span><span class="v">EN, PT-BR, ES, FR, DE, IT, ZH</span></li>
+          <li><span class="k" data-i="k_soc">Official Channels</span><span class="v"><a href="https://www.youtube.com/@sweetrygame" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.tiktok.com/@sweetrygame" target="_blank" rel="noopener">TikTok</a> · <a href="https://www.instagram.com/sweetrygame/" target="_blank" rel="noopener">Instagram</a></span></li>
+          <li><span class="k" data-i="k_mail">Press / Collab</span><span class="v"><a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a></span></li>
+        </ul>
+      </div>
+
+      <div class="panel perm-box">
+        <span class="perm-badge" data-i="pm_badge">✅ MONETIZATION CLEARED</span>
+        <h3 data-i="pm_h">🎥 Creator &amp; Monetization Permission</h3>
+        <p data-i="pm_p">Sweetry Studios explicitly grants permission to all YouTube, TikTok, Instagram, Twitch creators, and journalists to capture, upload, stream, and monetize content featuring Sweetry.</p>
+        <ul class="perm-list">
+          <li data-i="pm_1">✔ Full ad-revenue monetization allowed on videos &amp; livestreams</li>
+          <li data-i="pm_2">✔ Free use of all logos, trailers, and HD art below in thumbnails</li>
+          <li data-i="pm_3">✔ Zero copyright strikes on official trailers &amp; gameplay audio</li>
+          <li data-i="pm_4">✔ Want a custom creator UTM link or promo spotlight? Email us!</li>
+        </ul>
+        <a class="btn-dl" href="mailto:sweetrygame@gmail.com?subject=Sweetry%20Custom%20Creator%20Link" data-i="pm_cta">✉️ Request Custom UTM / Collab</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="trailers">
+    <div class="sec-head">
+      <h2 data-i="tr_h">Official Trailers &amp; Shorts</h2>
+      <p data-i="tr_p">Watch and embed our official 1080p trailers or browse vertical Shorts.</p>
+    </div>
+    <div class="vid-wrap">
+      <div class="vid-box">
+        <iframe id="yt-trailer" src="https://www.youtube.com/embed/N2yLDeFrLP8?rel=0" title="Sweetry Official Gameplay Trailer" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+    </div>
+    <div class="vid-links">
+      <a class="btn-sec" href="https://youtu.be/N2yLDeFrLP8" target="_blank" rel="noopener">▶ Trailer EN (1080p)</a>
+      <a class="btn-sec" href="https://youtu.be/6eig8VvnETU" target="_blank" rel="noopener">▶ Trailer PT-BR (1080p)</a>
+      <a class="btn-sec" href="https://www.youtube.com/@sweetrygame/shorts" target="_blank" rel="noopener">📱 YouTube Shorts @sweetrygame</a>
+    </div>
+  </section>
+
+  <section class="sec" id="assets">
+    <div class="sec-head">
+      <h2 data-i="as_h">Brand Logos &amp; Key Art (HD)</h2>
+      <p data-i="as_p">Click any Download button to save ready-to-use transparent logos, icons, and banners.</p>
+    </div>
+    <div class="assets-grid">
+      <div class="asset-card">
+        <div class="asset-thumb"><img src="../media/icon-512.png" alt="Sweetry Icon 512x512"></div>
+        <div class="asset-meta"><h4>App Icon</h4><span>512×512 PNG</span></div>
+        <a class="btn-dl" href="../media/icon-512.png" download="Sweetry_Icon_512.png" data-i="dl_btn">⬇ Download PNG</a>
+      </div>
+      <div class="asset-card">
+        <div class="asset-thumb"><img src="../media/logo.png" alt="Sweetry Official Logo"></div>
+        <div class="asset-meta"><h4>Official Logo</h4><span>Transparent PNG</span></div>
+        <a class="btn-dl" href="../media/logo.png" download="Sweetry_Logo.png" data-i="dl_btn">⬇ Download PNG</a>
+      </div>
+      <div class="asset-card">
+        <div class="asset-thumb"><img class="cover" src="../media/og-cover.jpg" alt="Sweetry Cover Art 1200x630"></div>
+        <div class="asset-meta"><h4>Cover Art</h4><span>1200×630 JPG</span></div>
+        <a class="btn-dl" href="../media/og-cover.jpg" download="Sweetry_Cover_1200x630.jpg" data-i="dl_btn_jpg">⬇ Download JPG</a>
+      </div>
+      <div class="asset-card">
+        <div class="asset-thumb"><img class="cover" src="../media/hero.webp" alt="Sweetry Hero Banner"></div>
+        <div class="asset-meta"><h4>Hero Key Art</h4><span>1440×810 WEBP</span></div>
+        <a class="btn-dl" href="../media/hero.webp" download="Sweetry_Hero_1440x810.webp" data-i="dl_btn_webp">⬇ Download WEBP</a>
+      </div>
+      <div class="asset-card">
+        <div class="asset-thumb"><img class="cover" src="../media/feature.webp" alt="Sweetry Play Store Feature Graphic"></div>
+        <div class="asset-meta"><h4>Feature Banner</h4><span>Store Graphic</span></div>
+        <a class="btn-dl" href="../media/feature.webp" download="Sweetry_Feature_Banner.webp" data-i="dl_btn_webp">⬇ Download WEBP</a>
+      </div>
+      <div class="asset-card">
+        <div class="asset-thumb"><img src="../mascot_badge_aaa.png" alt="Pandi Mascot Badge"></div>
+        <div class="asset-meta"><h4>Pandi Badge</h4><span>Mascot PNG</span></div>
+        <a class="btn-dl" href="../mascot_badge_aaa.png" download="Sweetry_Pandi_Mascot.png" data-i="dl_btn">⬇ Download PNG</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="screens">
+    <div class="sec-head">
+      <h2 data-i="sc_h">HD Gameplay Screenshots</h2>
+      <p data-i="sc_p">Automatically switches between English and Portuguese based on the selected language above.</p>
+    </div>
+    <div class="shots">
+      <div class="shot-card">
+        <img data-shot="shot-home" src="../media/shot-home-en.webp" alt="Sweetry Home Screen" loading="lazy">
+        <a class="btn-dl" data-dl="shot-home" href="../media/shot-home-en.webp" download="Sweetry_Home_Screen.webp" data-i="dl_short">⬇ Save</a>
+      </div>
+      <div class="shot-card">
+        <img data-shot="shot-map" src="../media/shot-map-en.webp" alt="Sweetry Saga Map" loading="lazy">
+        <a class="btn-dl" data-dl="shot-map" href="../media/shot-map-en.webp" download="Sweetry_Saga_Map.webp" data-i="dl_short">⬇ Save</a>
+      </div>
+      <div class="shot-card">
+        <img data-shot="shot-board" src="../media/shot-board-en.webp" alt="Sweetry Gameplay Board" loading="lazy">
+        <a class="btn-dl" data-dl="shot-board" href="../media/shot-board-en.webp" download="Sweetry_Gameplay.webp" data-i="dl_short">⬇ Save</a>
+      </div>
+      <div class="shot-card">
+        <img data-shot="shot-village" src="../media/shot-village-en.webp" alt="Sweetry Village" loading="lazy">
+        <a class="btn-dl" data-dl="shot-village" href="../media/shot-village-en.webp" download="Sweetry_Village.webp" data-i="dl_short">⬇ Save</a>
+      </div>
+      <div class="shot-card">
+        <img data-shot="shot-shop" src="../media/shot-shop-en.webp" alt="Sweetry Sweet Shop" loading="lazy">
+        <a class="btn-dl" data-dl="shot-shop" href="../media/shot-shop-en.webp" download="Sweetry_Sweet_Shop.webp" data-i="dl_short">⬇ Save</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="copy">
+    <div class="sec-head">
+      <h2 data-i="cp_h">Ready-to-Copy Video Captions</h2>
+      <p data-i="cp_p">Paste straight into YouTube, TikTok, Instagram Reels descriptions, or review articles.</p>
+    </div>
+    <div class="copy-grid">
+      <div class="copy-card">
+        <div>
+          <h4 data-i="c1_t">Short Hook (Video Description)</h4>
+          <pre class="copy-pre" id="pitch-short">Sweetry: The Sweet Kingdom — 104 handcrafted puzzle levels, 8 worlds, 120Hz silky-smooth combos, 100% offline play &amp; ZERO forced ads! Download FREE on Android: https://sweetrygame.github.io/?go=play&amp;src=creator</pre>
+        </div>
+        <button type="button" class="btn-dl" onclick="copyById('pitch-short','cp1-msg')" data-i="cp_btn">📋 Copy Text</button>
+        <div class="copy-feedback" id="cp1-msg" aria-live="polite"></div>
+      </div>
+
+      <div class="copy-card">
+        <div>
+          <h4 data-i="c2_t">Full Review / Video Overview</h4>
+          <pre class="copy-pre" id="pitch-full">Meet Sweetry: The Sweet Kingdom! Explore 8 vibrant worlds with Pandi and Mel across 104 handcrafted levels running at up to 120Hz. Enjoy explosive chain combos (Striped Treats, Wrapped Bombs, Rainbow Choco Orbs, Flying Fish, and Sweet UFOs), daily chests, album cards, and 100% offline gameplay — with ZERO forced pop-up ads between levels.
+
+Free on Google Play: https://sweetrygame.github.io/?go=play&amp;src=creator
+Official Site: https://sweetrygame.github.io/</pre>
+        </div>
+        <button type="button" class="btn-dl" onclick="copyById('pitch-full','cp2-msg')" data-i="cp_btn">📋 Copy Text</button>
+        <div class="copy-feedback" id="cp2-msg" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot-links">
+    <a href="../" data-i="lk_home">Home</a>
+    <a href="../privacy.html" data-i="lk_priv">Privacy Policy</a>
+    <a href="../terms.html" data-i="lk_terms">Terms of Use</a>
+    <a href="https://www.youtube.com/@sweetrygame" target="_blank" rel="noopener">YouTube</a>
+    <a href="https://www.tiktok.com/@sweetrygame" target="_blank" rel="noopener">TikTok</a>
+    <a href="https://www.instagram.com/sweetrygame/" target="_blank" rel="noopener">Instagram</a>
+    <a href="https://play.google.com/store/apps/details?id=com.sweetry.app" target="_blank" rel="noopener">Google Play</a>
+  </div>
+  <div>© 2026 Sweetry Studios · DGX Solutions Corp · sweetrygame@gmail.com</div>
+</footer>
+
+<script>
+var I18N = {
+  en: {
+    nav_home:'← Back to Site', nav_dl:'Download Free',
+    pill:'🎬 OFFICIAL PRESS & CREATOR KIT • ASSETS & VIDEOS',
+    hero_title:'Sweetry Press & Creator Kit',
+    hero_sub:'Everything YouTubers, TikTokers, Instagram creators, and journalists need to cover Sweetry: The Sweet Kingdom — HD logos, key art, screenshots, trailers, and tracking link.',
+    cta_play:'Get it FREE on Google Play', btn_copy_utm:'🔗 Copy Creator Link', btn_contact:'✉️ Contact / Collab',
+    fs_h:'📋 Fact Sheet', k_title:'Game Title', v_title:'Sweetry: The Sweet Kingdom', k_dev:'Studio', k_plat:'Platform',
+    k_price:'Price', v_price:'100% Free · Zero forced ads', k_feat:'Highlights', v_feat:'104 levels · 8 worlds · 120Hz · Offline',
+    k_lang:'Languages', k_soc:'Official Channels', k_mail:'Press / Collab',
+    pm_badge:'✅ MONETIZATION CLEARED', pm_h:'🎥 Creator & Monetization Permission',
+    pm_p:'Sweetry Studios explicitly grants permission to all YouTube, TikTok, Instagram, Twitch creators, and journalists to capture, upload, stream, and monetize content featuring Sweetry.',
+    pm_1:'✔ Full ad-revenue monetization allowed on videos & livestreams',
+    pm_2:'✔ Free use of all logos, trailers, and HD art below in thumbnails',
+    pm_3:'✔ Zero copyright strikes on official trailers & gameplay audio',
+    pm_4:'✔ Want a custom creator UTM link or promo spotlight? Email us!',
+    pm_cta:'✉️ Request Custom UTM / Collab',
+    tr_h:'Official Trailers & Shorts', tr_p:'Watch and embed our official 1080p trailers or browse vertical Shorts.',
+    as_h:'Brand Logos & Key Art (HD)', as_p:'Click any Download button to save ready-to-use transparent logos, icons, and banners.',
+    dl_btn:'⬇ Download PNG', dl_btn_jpg:'⬇ Download JPG', dl_btn_webp:'⬇ Download WEBP', dl_short:'⬇ Save',
+    sc_h:'HD Gameplay Screenshots', sc_p:'Automatically switches between English and Portuguese based on the selected language above.',
+    cp_h:'Ready-to-Copy Video Captions', cp_p:'Paste straight into YouTube, TikTok, Instagram Reels descriptions, or review articles.',
+    c1_t:'Short Hook (Video Description)', c2_t:'Full Review / Video Overview', cp_btn:'📋 Copy Text',
+    lk_home:'Home', lk_priv:'Privacy Policy', lk_terms:'Terms of Use', copied:'✅ Copied to clipboard!',
+    pitch_short:'Sweetry: The Sweet Kingdom — 104 handcrafted puzzle levels, 8 worlds, 120Hz silky-smooth combos, 100% offline play & ZERO forced ads! Download FREE on Android: https://sweetrygame.github.io/?go=play&src=creator',
+    pitch_full:'Meet Sweetry: The Sweet Kingdom! Explore 8 vibrant worlds with Pandi and Mel across 104 handcrafted levels running at up to 120Hz. Enjoy explosive chain combos (Striped Treats, Wrapped Bombs, Rainbow Choco Orbs, Flying Fish, and Sweet UFOs), daily chests, album cards, and 100% offline gameplay — with ZERO forced pop-up ads between levels.\n\nFree on Google Play: https://sweetrygame.github.io/?go=play&src=creator\nOfficial Site: https://sweetrygame.github.io/'
+  },
+  pt: {
+    nav_home:'← Voltar ao Site', nav_dl:'Baixar Grátis',
+    pill:'🎬 KIT OFICIAL DE IMPRENSA & CRIADORES • MÍDIAS EM HD',
+    hero_title:'Kit de Imprensa & Criadores',
+    hero_sub:'Tudo que YouTubers, TikTokers, criadores do Instagram e portais precisam para divulgar Sweetry: O Reino dos Doces — logos HD, artes, capturas de tela, trailers e link direto.',
+    cta_play:'Baixar GRÁTIS na Google Play', btn_copy_utm:'🔗 Copiar Link de Criador', btn_contact:'✉️ Contato / Parceria',
+    fs_h:'📋 Ficha Técnica', k_title:'Título', v_title:'Sweetry: O Reino dos Doces', k_dev:'Estúdio', k_plat:'Plataforma',
+    k_price:'Preço', v_price:'100% Grátis · Zero anúncios forçados', k_feat:'Destaques', v_feat:'104 fases · 8 mundos · 120Hz · Offline',
+    k_lang:'Idiomas', k_soc:'Redes Oficiais', k_mail:'Imprensa / Parcerias',
+    pm_badge:'✅ MONETIZAÇÃO LIBERADA', pm_h:'🎥 Autorização para Criadores',
+    pm_p:'A Sweetry Studios autoriza expressamente criadores de YouTube, TikTok, Instagram, streamers e jornalistas a gravarem, publicarem e monetizarem vídeos e lives de Sweetry.',
+    pm_1:'✔ Monetização total liberada em vídeos, Shorts, Reels e lives',
+    pm_2:'✔ Uso livre de todas as logos, artes e trailers abaixo em capas',
+    pm_3:'✔ Zero strikes de direitos autorais nos trailers e sons oficiais',
+    pm_4:'✔ Quer um link UTM personalizado ou destaque? Chame por e-mail!',
+    pm_cta:'✉️ Pedir Link UTM / Parceria',
+    tr_h:'Trailers Oficiais & Shorts', tr_p:'Assista ou incorpore nossos trailers em 1080p e acompanhe os Shorts verticais.',
+    as_h:'Logos & Artes Oficiais (HD)', as_p:'Clique em Baixar para salvar logos transparentes, ícone oficial e capas em alta qualidade.',
+    dl_btn:'⬇ Baixar PNG', dl_btn_jpg:'⬇ Baixar JPG', dl_btn_webp:'⬇ Baixar WEBP', dl_short:'⬇ Baixar',
+    sc_h:'Capturas de Tela em HD', sc_p:'As telas alternam automaticamente entre Português e Inglês conforme o idioma escolhido no topo.',
+    cp_h:'Textos Prontos para Descrição', cp_p:'Copie e cole direto na descrição do YouTube, TikTok, Instagram Reels ou matérias.',
+    c1_t:'Chamada Curta (Descrição de Vídeo)', c2_t:'Texto Completo (Review / Canal)', cp_btn:'📋 Copiar Texto',
+    lk_home:'Início', lk_priv:'Política de Privacidade', lk_terms:'Termos de Uso', copied:'✅ Copiado para a área de transferência!',
+    pitch_short:'Sweetry: O Reino dos Doces — 104 fases artesanais, 8 mundos mágicos, motor fluido em 120Hz, 100% offline e ZERO anúncios forçados! Baixe GRÁTIS no Android: https://sweetrygame.github.io/?go=play&src=creator',
+    pitch_full:'Conheça Sweetry: O Reino dos Doces! Explore 8 mundos vibrantes com Pandi e Mel em 104 fases artesanais rodando em até 120Hz. Combine especiais explosivos (Doces Listrados, Embrulhados, Bomba Choco, Peixinhos e Disco Doce), baús diários, álbum colecionável e jogue 100% offline — com ZERO anúncios forçados entre as fases.\n\nBaixe grátis na Google Play: https://sweetrygame.github.io/?go=play&src=creator\nSite oficial: https://sweetrygame.github.io/'
+  },
+  es: {
+    nav_home:'← Volver al Sitio', nav_dl:'Descargar Gratis',
+    pill:'🎬 KIT OFICIAL DE PRENSA Y CREADORES • RECURSOS HD',
+    hero_title:'Kit de Prensa y Creadores',
+    hero_sub:'Todo lo que creadores de YouTube, TikTok, Instagram y medios necesitan para cubrir Sweetry: Reino de los Dulces — logos HD, artes, capturas, tráilers y enlace de descarga.',
+    cta_play:'Descargar GRATIS en Google Play', btn_copy_utm:'🔗 Copiar Enlace Creador', btn_contact:'✉️ Contacto / Collab',
+    fs_h:'📋 Ficha Técnica', k_title:'Título', v_title:'Sweetry: Reino de los Dulces', k_dev:'Estudio', k_plat:'Plataforma',
+    k_price:'Precio', v_price:'100% Gratis · Cero anuncios forzados', k_feat:'Destacados', v_feat:'104 niveles · 8 mundos · 120Hz · Sin conexión',
+    k_lang:'Idiomas', k_soc:'Canales Oficiales', k_mail:'Prensa / Collab',
+    pm_badge:'✅ MONETIZACIÓN PERMITIDA', pm_h:'🎥 Permiso para Creadores',
+    pm_p:'Sweetry Studios autoriza expresamente a creadores de YouTube, TikTok, Instagram, streamers y medios a grabar, publicar y monetizar videos y directos de Sweetry.',
+    pm_1:'✔ Monetización completa permitida en videos y transmisiones',
+    pm_2:'✔ Uso libre de todos los logos, artes y tráilers en miniaturas',
+    pm_3:'✔ Cero reclamos de derechos en tráilers y audio oficial',
+    pm_4:'✔ ¿Quieres un enlace UTM personalizado? ¡Escríbenos!',
+    pm_cta:'✉️ Solicitar Enlace UTM / Collab',
+    tr_h:'Tráilers Oficiales y Shorts', tr_p:'Mira o inserta nuestros tráilers oficiales en 1080p y Shorts verticales.',
+    as_h:'Logos y Artes Oficiales (HD)', as_p:'Haz clic para descargar logos transparentes, ícono oficial y portadas listas.',
+    dl_btn:'⬇ Descargar PNG', dl_btn_jpg:'⬇ Descargar JPG', dl_btn_webp:'⬇ Descargar WEBP', dl_short:'⬇ Guardar',
+    sc_h:'Capturas HD del Juego', sc_p:'Cambia automáticamente entre Inglés y Portugués según el idioma seleccionado arriba.',
+    cp_h:'Textos Listos para Descripción', cp_p:'Copia y pega directamente en YouTube, TikTok, Instagram Reels o artículos.',
+    c1_t:'Resumen Corto (Descripción)', c2_t:'Descripción Completa (Review)', cp_btn:'📋 Copiar Texto',
+    lk_home:'Inicio', lk_priv:'Política de Privacidad', lk_terms:'Términos de Uso', copied:'✅ ¡Copiado al portapapeles!',
+    pitch_short:'Sweetry: Reino de los Dulces — 104 niveles artesanales, 8 mundos, combos fluidos a 120Hz, 100% sin conexión y ¡CERO anuncios forzados! Descarga GRATIS en Android: https://sweetrygame.github.io/?go=play&src=creator',
+    pitch_full:'¡Descubre Sweetry: Reino de los Dulces! Explora 8 mundos mágicos con Pandi y Mel en 104 niveles artesanales a 120Hz. Crea combos explosivos, abre cofres diarios y juega 100% sin conexión — con CERO anuncios forzados entre niveles.\n\nGratis en Google Play: https://sweetrygame.github.io/?go=play&src=creator\nSitio oficial: https://sweetrygame.github.io/'
+  }
+};
+var CUR_LANG = 'en';
+function setLang(l){
+  CUR_LANG = I18N[l] ? l : 'en';
+  document.documentElement.lang = CUR_LANG === 'pt' ? 'pt-BR' : (CUR_LANG === 'es' ? 'es' : 'en');
+  var d = I18N[CUR_LANG];
+  document.querySelectorAll('[data-i]').forEach(function(el){ var k = el.getAttribute('data-i'); if (d[k]) el.textContent = d[k]; });
+  var imgLang = CUR_LANG === 'pt' ? 'pt' : 'en';
+  document.querySelectorAll('img[data-shot]').forEach(function(img){ img.src = '../media/' + img.getAttribute('data-shot') + '-' + imgLang + '.webp'; });
+  document.querySelectorAll('a[data-dl]').forEach(function(a){ a.href = '../media/' + a.getAttribute('data-dl') + '-' + imgLang + '.webp'; });
+  var p1 = document.getElementById('pitch-short'); if (p1) p1.textContent = d.pitch_short;
+  var p2 = document.getElementById('pitch-full'); if (p2) p2.textContent = d.pitch_full;
+  var yt = document.getElementById('yt-trailer');
+  if (yt) {
+    var want = 'https://www.youtube.com/embed/' + (CUR_LANG === 'pt' ? '6eig8VvnETU' : 'N2yLDeFrLP8') + '?rel=0';
+    if (yt.getAttribute('src') !== want) yt.setAttribute('src', want);
+  }
+  document.querySelectorAll('.lang-pills button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-l') === CUR_LANG); });
+}
+function showCopyFeedback(msgId){
+  var el = document.getElementById(msgId);
+  if (!el) return;
+  el.textContent = I18N[CUR_LANG].copied;
+  setTimeout(function(){ el.textContent = ''; }, 2600);
+}
+function copyText(txt, msgId){
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(txt).then(function(){ showCopyFeedback(msgId); }).catch(function(){});
+  }
+}
+function copyById(elId, msgId){
+  var el = document.getElementById(elId);
+  if (el) copyText(el.textContent, msgId);
+}
+(function(){
+  var n = (navigator.language || 'en').toLowerCase();
+  setLang(n.startsWith('pt') ? 'pt' : (n.startsWith('es') ? 'es' : 'en'));
+})();
+</script>
+</body>
+</html>
