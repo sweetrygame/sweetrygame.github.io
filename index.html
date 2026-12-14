@@ -436,6 +436,11 @@ function setLang(l){
   document.querySelectorAll('[data-i]').forEach(function(el){ var k = el.getAttribute('data-i'); if (d[k]) el.textContent = d[k]; });
   var imgLang = CUR_LANG === 'pt' ? 'pt' : 'en';
   document.querySelectorAll('img[data-shot]').forEach(function(img){ img.src = 'media/' + img.getAttribute('data-shot') + '-' + imgLang + '.webp'; });
+  var yt = document.getElementById('yt-trailer');
+  if (yt) {
+    var want = 'https://www.youtube.com/embed/' + (CUR_LANG === 'pt' ? '6eig8VvnETU' : 'N2yLDeFrLP8') + '?rel=0';
+    if (yt.getAttribute('src') !== want) yt.setAttribute('src', want);
+  }
   document.querySelectorAll('.lang-pills button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-l') === CUR_LANG); });
 }
 function shareSite(){
