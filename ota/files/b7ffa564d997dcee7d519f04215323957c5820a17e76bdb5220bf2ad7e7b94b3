@@ -1,0 +1,2214 @@
+/* ============================================================================
+ * Sweetry — Mode 2: Pull the Pins: Royal Vault (Puxe os Pinos: Cofre Real)
+ * Standalone 60 FPS Android-Optimized Plugin Module
+ * Register: window.SWEETRY_MODES.pin_vault
+ * ============================================================================ */
+(function () {
+  "use strict";
+
+  var W = 540;
+  var H = 960;
+  var MAX_BALLS = 180;
+  var MAX_AMBIENT = 96;
+
+  /* Particle types */
+  var TYPE_GOLD = 0;
+  var TYPE_WATER = 1;
+  var TYPE_LAVA = 2;
+  var TYPE_ACID = 3;
+  var TYPE_ROCK = 4; /* Cooled obsidian pebble from Water + Lava */
+
+  /* Spatial hash grid for O(N) circle-vs-circle collisions */
+  var CELL_SIZE = 22;
+  var GRID_COLS = 26;
+  var GRID_ROWS = 45;
+  var GRID_CELLS = GRID_COLS * GRID_ROWS;
+
+  var bgCacheCanvas = null;
+  var vaultCacheCanvas = null;
+  var vaultCacheStage = -1;
+  var glowCache = null;
+  var lastActiveState = null;
+
+  var COPY = {
+    pt: {
+      name: "🎯 Puxe os Pinos: Cofre Real",
+      desc: "Puxe os pinos dourados na ordem certa: drene o ácido verde, apague a lava com água e derrube o ouro no baú!",
+      hudHint: "TOQUE OU ARRASTE OS PINOS DOURADOS!",
+      drain: "☠️ DRENO",
+      chest: "BAÚ REAL",
+      acidFail: "ÁCIDO NO TESOURO! 😱",
+      lavaFail: "LAVA QUEIMOU TUDO! 🔥",
+      win: "COFRE CHEIO!",
+      jackpot: "TESOURO REAL! 👑",
+      choreoPrompt: "🧠 DRENE O ÁCIDO PRIMEIRO!",
+      coolSteam: "❄️ VAPOR!",
+      boostPurify: "✨ OURO PURO!",
+      boostFreeze: "❄️ LAVA CONGELADA!",
+      boostGold: "🪙 +12 TESOURO!",
+      revived: "⚡ COFRE SALVO!"
+    },
+    en: {
+      name: "🎯 Pull the Pins: Royal Vault",
+      desc: "Pull the golden pins in the right order: drain toxic green acid, cool lava with water, and drop gold into the chest!",
+      hudHint: "TAP OR DRAG GOLDEN PINS!",
+      drain: "☠️ DRAIN",
+      chest: "ROYAL CHEST",
+      acidFail: "ACID HIT THE GOLD! 😱",
+      lavaFail: "BURNED BY LAVA! 🔥",
+      win: "VAULT JACKPOT!",
+      jackpot: "ROYAL JACKPOT! 👑",
+      choreoPrompt: "🧠 DRAIN THE ACID FIRST!",
+      coolSteam: "❄️ STEAM!",
+      boostPurify: "✨ PURE GOLD!",
+      boostFreeze: "❄️ LAVA FROZEN!",
+      boostGold: "🪙 +12 GOLD!",
+      revived: "⚡ VAULT SAVED!"
+    }
+  };
+
+  function lang(ctxApi) {
+    try {
+      var l = ctxApi && typeof ctxApi.getLang === "function" ? String(ctxApi.getLang() || "") : "pt";
+      return l.toLowerCase().indexOf("en") === 0 ? "en" : "pt";
+    } catch (_) {
+      return "pt";
+    }
+  }
+
+  function T(ctxApi, key) {
+    var l = lang(ctxApi);
+    return (COPY[l] && COPY[l][key]) || COPY.pt[key] || key;
+  }
+
+  function rng(ctxApi) {
+    if (ctxApi && typeof ctxApi.rand === "function") return ctxApi.rand();
+    return Math.random();
+  }
+
+  function safeSfx(ctxApi, name) {
+    if (ctxApi && typeof ctxApi.playSfx === "function") ctxApi.playSfx(name);
+  }
+
+  function playStudioAudio(ctxApi, eventName, fallbackSfx, opts) {
+    if (ctxApi && ctxApi.audio && typeof ctxApi.audio.play === "function") {
+      ctxApi.audio.play(eventName, opts);
+      return;
+    }
+    if (fallbackSfx) safeSfx(ctxApi, fallbackSfx);
+  }
+
+  function imgReady(im) {
+    return Boolean(im && im.complete && im.naturalWidth > 0);
+  }
+
+  /* Pre-render soft radial glow sprites once for zero-allocation additive bloom */
+  function makeGlowSprite(size, innerCol, midCol) {
+    var cvs = document.createElement("canvas");
+    cvs.width = size;
+    cvs.height = size;
+    var c = cvs.getContext("2d");
+    if (!c) return cvs;
+    var half = size * 0.5;
+    var gr = c.createRadialGradient(half, half, 1, half, half, half);
+    gr.addColorStop(0, innerCol);
+    gr.addColorStop(0.45, midCol);
+    gr.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = gr;
+    c.fillRect(0, 0, size, size);
+    return cvs;
+  }
+
+  function ensureGlowCache() {
+    if (glowCache || typeof document === "undefined") return glowCache;
+    glowCache = {
+      torch: makeGlowSprite(128, "rgba(255,236,120,0.68)", "rgba(255,118,20,0.28)"),
+      gold: makeGlowSprite(96, "rgba(255,230,90,0.62)", "rgba(255,180,20,0.22)"),
+      water: makeGlowSprite(48, "rgba(128,248,255,0.42)", "rgba(0,196,255,0.14)"),
+      lava: makeGlowSprite(52, "rgba(255,220,80,0.52)", "rgba(255,80,0,0.22)"),
+      acid: makeGlowSprite(52, "rgba(160,255,90,0.50)", "rgba(57,255,20,0.20)")
+    };
+    return glowCache;
+  }
+
+  function safeShake(ctxApi, amt) {
+    if (ctxApi && typeof ctxApi.addShake === "function") ctxApi.addShake(amt);
+  }
+
+  function safeBurst(ctxApi, x, y, count, cols, vMin, vMax, grav, sMin, sMax, life, kind) {
+    if (ctxApi && typeof ctxApi.spawnBurst === "function") {
+      ctxApi.spawnBurst(x, y, count, cols, vMin, vMax, grav, sMin, sMax, life, kind);
+    }
+  }
+
+  function safeFloat(ctxApi, x, y, txt, col, size) {
+    if (ctxApi && typeof ctxApi.addFloat === "function") {
+      ctxApi.addFloat(x, y, txt, col, size);
+    }
+  }
+
+  function safeBanner(ctxApi, msg, col, dur) {
+    if (ctxApi && typeof ctxApi.showBanner === "function") {
+      ctxApi.showBanner(msg, col, dur);
+    }
+  }
+
+  function fallbackRoundRect(ctx, x, y, w, h, r) {
+    var rad = Math.min(r || 12, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function drawPill(ctxApi, ctx, x, y, w, h, fill, stroke, lw, r) {
+    if (ctxApi && typeof ctxApi.drawPill === "function") {
+      ctxApi.drawPill(ctx, x, y, w, h, fill, stroke, lw, r);
+      return;
+    }
+    if (ctxApi && typeof ctxApi.roundRectPath === "function") {
+      ctxApi.roundRectPath(ctx, x, y, w, h, r == null ? 16 : r);
+    } else {
+      fallbackRoundRect(ctx, x, y, w, h, r == null ? 16 : r);
+    }
+    if (fill && fill !== "transparent") {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke && stroke !== "transparent" && (lw || 0) > 0) {
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+  }
+
+  function sculptedFrame(ctxApi, ctx, x, y, w, h, style) {
+    if (ctxApi && typeof ctxApi.drawSculptedFrame === "function") {
+      ctxApi.drawSculptedFrame(ctx, x, y, w, h, style || "gold");
+      return;
+    }
+    var stName = style || "gold";
+    var bgTop = stName === "emerald" ? "#0d3519" : (stName === "obsidian" ? "#111b33" : "#152347");
+    var bgBot = stName === "emerald" ? "#061b0c" : (stName === "obsidian" ? "#070c1a" : "#091126");
+    var rim = stName === "emerald" ? "#39ff14" : (stName === "neon" ? "#40f5ff" : "#ffd54f");
+    var bevel = stName === "emerald" ? "#1faa00" : (stName === "neon" ? "#ff2a85" : "#9c6b08");
+
+    ctx.save();
+    fallbackRoundRect(ctx, x, y + 2, w, h, 14);
+    ctx.fillStyle = "rgba(0,0,0,0.48)";
+    ctx.fill();
+
+    var gr = ctx.createLinearGradient(x, y, x, y + h);
+    gr.addColorStop(0, bgTop);
+    gr.addColorStop(1, bgBot);
+    fallbackRoundRect(ctx, x, y, w, h, 14);
+    ctx.fillStyle = gr;
+    ctx.fill();
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = bevel;
+    ctx.stroke();
+
+    fallbackRoundRect(ctx, x + 2, y + 2, w - 4, h - 4, 12);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = rim;
+    ctx.stroke();
+
+    /* Top glossy highlight strip */
+    fallbackRoundRect(ctx, x + 8, y + 3, w - 16, Math.max(4, h * 0.22), 6);
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fill();
+
+    /* Corner golden rivets */
+    ctx.fillStyle = rim;
+    var rPts = [[x + 7, y + 7], [x + w - 7, y + 7], [x + 7, y + h - 7], [x + w - 7, y + h - 7]];
+    for (var ri = 0; ri < 4; ri++) {
+      ctx.beginPath();
+      ctx.arc(rPts[ri][0], rPts[ri][1], 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* Pre-render Royal Basalt & Burnished Gold Masonry Vault Chamber + Ramps per stage */
+  function ensureVaultCache(st) {
+    if (typeof document === "undefined") return null;
+    if (vaultCacheCanvas && vaultCacheStage === st.stage) return vaultCacheCanvas;
+    if (!vaultCacheCanvas) {
+      vaultCacheCanvas = document.createElement("canvas");
+      vaultCacheCanvas.width = W;
+      vaultCacheCanvas.height = H;
+    }
+    var c = vaultCacheCanvas.getContext("2d");
+    if (!c) return null;
+    c.clearRect(0, 0, W, H);
+
+    /* Outer drop shadow & burnished gold vault frame */
+    fallbackRoundRect(c, 78, 220, 384, 518, 20);
+    c.fillStyle = "rgba(0,0,0,0.62)";
+    c.fill();
+
+    var frameGr = c.createLinearGradient(80, 218, 460, 734);
+    frameGr.addColorStop(0, "#ffe066");
+    frameGr.addColorStop(0.28, "#b87a12");
+    frameGr.addColorStop(0.6, "#ffe57f");
+    frameGr.addColorStop(1, "#7a4e06");
+    fallbackRoundRect(c, 80, 220, 380, 512, 18);
+    c.fillStyle = frameGr;
+    c.fill();
+
+    /* Carved Basalt Stone Vault Interior */
+    c.save();
+    fallbackRoundRect(c, 85, 225, 370, 502, 14);
+    c.clip();
+
+    var stoneGr = c.createLinearGradient(0, 225, 0, 727);
+    stoneGr.addColorStop(0, "rgba(10,16,30,0.44)");
+    stoneGr.addColorStop(0.55, "rgba(12,20,36,0.52)");
+    stoneGr.addColorStop(1, "rgba(8,14,26,0.58)");
+    c.fillStyle = stoneGr;
+    c.fillRect(85, 225, 370, 502);
+
+    /* Subtle semi-translucent chiseled basalt ashlar masonry lines */
+    var bw = 46;
+    var bh = 26;
+    for (var row = 0; row * bh < 510; row++) {
+      var off = (row % 2) * (bw * 0.5);
+      for (var col = -1; col * bw < 380; col++) {
+        var bx = 85 + col * bw + off;
+        var by = 225 + row * bh;
+        var hsh = (row * 17 + col * 31 + st.stage * 7) & 7;
+        c.fillStyle = hsh === 0 ? "rgba(255,255,255,0.025)" : (hsh < 3 ? "rgba(0,0,0,0.12)" : "rgba(42,60,92,0.08)");
+        c.fillRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
+        c.strokeStyle = "rgba(5,9,18,0.28)";
+        c.lineWidth = 1.0;
+        c.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+      }
+    }
+
+    /* Carved Romanesque Stone & Gold Arch Keystone Framing */
+    c.strokeStyle = "rgba(255,215,64,0.26)";
+    c.lineWidth = 9;
+    c.beginPath();
+    c.arc(270, 385, 162, Math.PI, 0);
+    c.stroke();
+    c.strokeStyle = "rgba(8,14,28,0.52)";
+    c.lineWidth = 3.5;
+    c.beginPath();
+    c.arc(270, 385, 154, Math.PI, 0);
+    c.stroke();
+    /* Carved Gold Keystone at Arch Apex */
+    fallbackRoundRect(c, 256, 224, 28, 22, 5);
+    c.fillStyle = "#d4941a";
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = "#ffe57f";
+    c.stroke();
+
+    /* Subtle rim depth vignette (keeps center treasury depth luminous) */
+    var vig = c.createRadialGradient(270, 440, 120, 270, 470, 270);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(4,8,18,0.44)");
+    c.fillStyle = vig;
+    c.fillRect(85, 225, 370, 502);
+    c.restore();
+
+    /* Pre-Bake Carved Basalt & Burnished Gold Angled Ledges/Ramps */
+    c.lineCap = "round";
+    for (var w = 0; w < st.walls.length; w++) {
+      var wl = st.walls[w];
+      /* Cast drop shadow */
+      c.strokeStyle = "rgba(3,6,14,0.72)";
+      c.lineWidth = 20;
+      c.beginPath();
+      c.moveTo(wl.x1, wl.y1 + 3);
+      c.lineTo(wl.x2, wl.y2 + 3);
+      c.stroke();
+
+      /* Carved dark basalt stone body */
+      c.strokeStyle = "#1b2840";
+      c.lineWidth = 16;
+      c.beginPath();
+      c.moveTo(wl.x1, wl.y1);
+      c.lineTo(wl.x2, wl.y2);
+      c.stroke();
+
+      /* Chiseled slate highlight */
+      c.strokeStyle = "#31466b";
+      c.lineWidth = 10;
+      c.beginPath();
+      c.moveTo(wl.x1, wl.y1 - 1);
+      c.lineTo(wl.x2, wl.y2 - 1);
+      c.stroke();
+
+      /* Burnished antique gold inlay */
+      c.strokeStyle = "#b57810";
+      c.lineWidth = 5.4;
+      c.beginPath();
+      c.moveTo(wl.x1, wl.y1);
+      c.lineTo(wl.x2, wl.y2);
+      c.stroke();
+
+      /* Gleaming gold top specular edge */
+      c.strokeStyle = "#ffe57f";
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.moveTo(wl.x1, wl.y1 - 1.1);
+      c.lineTo(wl.x2, wl.y2 - 1.1);
+      c.stroke();
+
+      /* Beveled golden rivets at ramp joints */
+      c.fillStyle = "#5c3b04";
+      c.beginPath();
+      c.arc(wl.x1, wl.y1, 5.2, 0, Math.PI * 2);
+      c.arc(wl.x2, wl.y2, 5.2, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = "#ffe57f";
+      c.beginPath();
+      c.arc(wl.x1 - 0.8, wl.y1 - 0.8, 3.0, 0, Math.PI * 2);
+      c.arc(wl.x2 - 0.8, wl.y2 - 0.8, 3.0, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    vaultCacheStage = st.stage;
+    return vaultCacheCanvas;
+  }
+
+  /* Pre-render static midnight-blue dungeon brick backdrop once for 60 FPS */
+  function ensureBgCache() {
+    if (bgCacheCanvas || typeof document === "undefined") return bgCacheCanvas;
+    var cvs = document.createElement("canvas");
+    cvs.width = W;
+    cvs.height = H;
+    var c = cvs.getContext("2d");
+    if (!c) return null;
+
+    var bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#050c1d");
+    bg.addColorStop(0.52, "#0b1d42");
+    bg.addColorStop(1, "#132c5c");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, W, H);
+
+    /* Subtle stone brick masonry pattern */
+    var bw = 54;
+    var bh = 28;
+    c.lineWidth = 1;
+    for (var row = 0; row * bh < H; row++) {
+      var offset = (row % 2) * (bw * 0.5);
+      for (var col = -1; col * bw < W; col++) {
+        var bx = col * bw + offset;
+        var by = row * bh;
+        var shade = ((row * 7 + col * 13) & 3);
+        c.fillStyle = shade === 0 ? "rgba(255,255,255,0.022)" : (shade === 1 ? "rgba(0,0,0,0.14)" : "rgba(18,45,92,0.12)");
+        c.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+        c.strokeStyle = "rgba(4,10,24,0.42)";
+        c.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+      }
+    }
+
+    /* Recessed Vault Interior Backplate */
+    fallbackRoundRect(c, 84, 224, 372, 506, 16);
+    var vp = c.createLinearGradient(0, 224, 0, 730);
+    vp.addColorStop(0, "rgba(5,12,28,0.88)");
+    vp.addColorStop(1, "rgba(8,22,52,0.92)");
+    c.fillStyle = vp;
+    c.fill();
+    c.lineWidth = 2.5;
+    c.strokeStyle = "rgba(255,215,64,0.28)";
+    c.stroke();
+
+    /* Subtle interior stone arches inside vault */
+    c.strokeStyle = "rgba(110,165,255,0.06)";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(270, 340, 145, Math.PI, 0);
+    c.stroke();
+    c.beginPath();
+    c.arc(270, 520, 145, Math.PI, 0);
+    c.stroke();
+
+    /* Torch Iron Sconces at (44, 276) and (496, 276) */
+    var torchXs = [44, 496];
+    for (var ti = 0; ti < torchXs.length; ti++) {
+      var tx = torchXs[ti];
+      c.fillStyle = "#263238";
+      c.fillRect(tx - 6, 272, 12, 26);
+      c.fillStyle = "#546e7a";
+      c.fillRect(tx - 9, 270, 18, 6);
+    }
+
+    bgCacheCanvas = cvs;
+    return bgCacheCanvas;
+  }
+
+  /* Ambient flat particle ring buffer (bubbles, torch sparks, steam puffs) */
+  function spawnAmbient(st, kind, x, y, vx, vy, r, life, col) {
+    var idx = st.ambHead;
+    st.ambHead = (st.ambHead + 1) % MAX_AMBIENT;
+    st.ambKind[idx] = kind;
+    st.ambX[idx] = x;
+    st.ambY[idx] = y;
+    st.ambVx[idx] = vx;
+    st.ambVy[idx] = vy;
+    st.ambR[idx] = r;
+    st.ambLife[idx] = life;
+    st.ambMax[idx] = life;
+    st.ambCol[idx] = col;
+  }
+
+  function addBall(st, x, y, vx, vy, r, type, hue) {
+    if (st.bCount >= MAX_BALLS) return -1;
+    var i = st.bCount++;
+    st.bx[i] = x;
+    st.by[i] = y;
+    st.bvx[i] = vx;
+    st.bvy[i] = vy;
+    st.br[i] = r;
+    st.btype[i] = type;
+    st.bhue[i] = hue;
+    st.balive[i] = 1;
+    st.blife[i] = 0;
+    return i;
+  }
+
+  function spawnCluster(st, ctxApi, cx, cy, w, h, count, type) {
+    var cols = Math.max(4, Math.round(Math.sqrt(count * (w / Math.max(24, h)))));
+    var rows = Math.ceil(count / cols);
+    var dx = cols > 1 ? w / (cols - 1) : 0;
+    var dy = rows > 1 ? h / (rows - 1) : 0;
+    var r = type === TYPE_GOLD ? 8.1 : 7.3;
+    for (var i = 0; i < count; i++) {
+      var col = i % cols;
+      var row = Math.floor(i / cols);
+      var px = cx - w * 0.5 + col * dx + (rng(ctxApi) - 0.5) * 4.5;
+      var py = cy - h * 0.5 + row * dy + (rng(ctxApi) - 0.5) * 3.5;
+      var hue = type === TYPE_GOLD ? (i % 5 === 0 ? 1 : (i % 7 === 0 ? 2 : 0)) : (i % 3);
+      addBall(st, px, py, (rng(ctxApi) - 0.5) * 10, 0, r, type, hue);
+    }
+  }
+
+  function makePin(id, x1, y1, x2, y2, hx, hy, dir, col) {
+    var isHoriz = Math.abs(x2 - x1) >= Math.abs(y2 - y1);
+    return {
+      id: id,
+      x1: x1,
+      y1: y1,
+      x2: x2,
+      y2: y2,
+      hx: hx,
+      hy: hy,
+      dir: dir,
+      isHoriz: isHoriz,
+      ux: dir,
+      uy: 0,
+      col: col,
+      pulled: false,
+      prog: 0,
+      recoil: 0,
+      afterimage: 0,
+      pullDist: isHoriz ? 210 : 120
+    };
+  }
+
+  function buildStage(st, stage, ctxApi) {
+    st.stage = stage;
+    st.t = 0;
+    st.elapsed = 0;
+    st.status = "play"; /* "play" | "win" | "lose" */
+    st.done = false;
+    st.outcome = null;
+    st.winGrace = -1;
+    st.bCount = 0;
+    st.totalGold = 0;
+    st.savedGold = 0;
+    st.steamThrottle = 0;
+    st.steamShockThrottle = 0;
+    st.acidDrainThrottle = 0;
+    st.acidRushingT = 0;
+    st.ambientTimer = 0;
+    st.chestBounce = 0;
+    st.mascotCheer = 0;
+    st.mascotPanic = 0;
+    st.hazardNear = false;
+    st.alchemyWaveT = 0;
+    st.alchemyX = 270;
+    st.alchemyY = 440;
+    st.frostFlash = 0;
+    st.hintPinId = null;
+    st.dragPin = null;
+    st.dragStartX = 0;
+    st.dragStartY = 0;
+    st.dragMoved = 0;
+    st.dragBaseProg = 0;
+    st.dragSparkThrottle = 0;
+
+    for (var ai = 0; ai < MAX_AMBIENT; ai++) st.ambLife[ai] = 0;
+
+    var walls = [];
+    var pins = [];
+
+    /* Outer Golden-Riveted Stone Vault Frame (Left Drain Gap at y=400..500) */
+    walls.push({ x1: 86, y1: 225, x2: 454, y2: 225 }); // ceiling
+    walls.push({ x1: 454, y1: 225, x2: 454, y2: 728 }); // right wall
+    walls.push({ x1: 86, y1: 225, x2: 86, y2: 400 });   // upper-left wall
+    walls.push({ x1: 86, y1: 502, x2: 86, y2: 728 });   // lower-left wall
+    walls.push({ x1: 86, y1: 728, x2: 454, y2: 728 });  // chest floor
+
+    if (stage === 1) {
+      /* Stage 1: Water cools Lava -> Gold Tsunami into Royal Chest */
+      walls.push({ x1: 270, y1: 225, x2: 270, y2: 384 });
+      walls.push({ x1: 86, y1: 368, x2: 145, y2: 384 });
+      walls.push({ x1: 454, y1: 368, x2: 395, y2: 384 });
+      walls.push({ x1: 86, y1: 476, x2: 184, y2: 556 });
+      walls.push({ x1: 454, y1: 476, x2: 356, y2: 556 });
+      walls.push({ x1: 86, y1: 592, x2: 184, y2: 650 });
+      walls.push({ x1: 454, y1: 592, x2: 356, y2: 650 });
+
+      pins.push(makePin("water", 142, 384, 270, 384, 104, 384, -1, "#00e5ff"));
+      pins.push(makePin("gold", 270, 384, 398, 384, 436, 384, 1, "#ffd740"));
+      pins.push(makePin("lava", 182, 556, 358, 556, 418, 556, 1, "#ff6d00"));
+
+      spawnCluster(st, ctxApi, 178, 308, 110, 82, 40, TYPE_WATER);
+      spawnCluster(st, ctxApi, 362, 304, 110, 88, 44, TYPE_GOLD);
+      spawnCluster(st, ctxApi, 270, 502, 112, 46, 22, TYPE_LAVA);
+    } else if (stage === 2) {
+      /* Stage 2: Sloped Acid Chamber -> Drain Left Pin first -> Center Gate -> Gold Vault */
+      walls.push({ x1: 86, y1: 336, x2: 182, y2: 355 });
+      walls.push({ x1: 454, y1: 336, x2: 358, y2: 355 });
+      walls.push({ x1: 454, y1: 412, x2: 385, y2: 444 });
+      walls.push({ x1: 385, y1: 444, x2: 300, y2: 470 });
+      walls.push({ x1: 182, y1: 484, x2: 86, y2: 498 });
+      walls.push({ x1: 86, y1: 578, x2: 184, y2: 650 });
+      walls.push({ x1: 454, y1: 578, x2: 356, y2: 650 });
+
+      pins.push(makePin("gold", 178, 355, 362, 355, 422, 355, 1, "#ffd740"));
+      pins.push(makePin("drain", 104, 396, 104, 500, 56, 448, -1, "#39ff14"));
+      pins.push(makePin("center_trap", 180, 484, 302, 468, 368, 476, 1, "#ff4081"));
+
+      spawnCluster(st, ctxApi, 270, 290, 156, 84, 48, TYPE_GOLD);
+      spawnCluster(st, ctxApi, 238, 430, 138, 50, 28, TYPE_ACID);
+    } else {
+      /* Stage 3: 4-Pin Master Royal Vault (Acid Drain + Water-on-Lava + Dual Gold Chambers) */
+      walls.push({ x1: 86, y1: 300, x2: 132, y2: 316 });
+      walls.push({ x1: 206, y1: 225, x2: 206, y2: 316 });
+      walls.push({ x1: 332, y1: 225, x2: 332, y2: 376 });
+      walls.push({ x1: 454, y1: 300, x2: 416, y2: 316 });
+
+      /* Roof over Acid chamber channels Gold #1 past left drain straight to center chute */
+      walls.push({ x1: 86, y1: 354, x2: 190, y2: 396 });
+      /* Divider separating Acid (left) and Lava (right) */
+      walls.push({ x1: 272, y1: 376, x2: 272, y2: 472 });
+      /* Lava right guide wall */
+      walls.push({ x1: 454, y1: 424, x2: 385, y2: 464 });
+      /* Acid ramp toward left drain */
+      walls.push({ x1: 182, y1: 480, x2: 86, y2: 498 });
+      /* Bottom Royal Chest funnel */
+      walls.push({ x1: 86, y1: 578, x2: 184, y2: 650 });
+      walls.push({ x1: 454, y1: 578, x2: 356, y2: 650 });
+
+      pins.push(makePin("gold", 128, 316, 332, 316, 98, 316, -1, "#ffd740"));
+      pins.push(makePin("water", 334, 316, 420, 316, 438, 316, 1, "#00e5ff"));
+      pins.push(makePin("drain", 104, 396, 104, 498, 56, 448, -1, "#39ff14"));
+      pins.push(makePin("center", 180, 480, 386, 464, 428, 468, 1, "#ff6d00"));
+
+      /* Dual Gold Chambers (48 total gold & gems) */
+      spawnCluster(st, ctxApi, 148, 266, 86, 66, 24, TYPE_GOLD);
+      spawnCluster(st, ctxApi, 268, 266, 90, 66, 24, TYPE_GOLD);
+      /* Water tank & Elemental hazards */
+      spawnCluster(st, ctxApi, 392, 266, 86, 66, 34, TYPE_WATER);
+      spawnCluster(st, ctxApi, 190, 436, 118, 38, 22, TYPE_ACID);
+      spawnCluster(st, ctxApi, 330, 426, 86, 40, 20, TYPE_LAVA);
+    }
+
+    var goldCount = 0;
+    for (var i = 0; i < st.bCount; i++) {
+      if (st.btype[i] === TYPE_GOLD) goldCount++;
+    }
+    st.totalGold = goldCount;
+    st.walls = walls;
+    st.pins = pins;
+  }
+
+  function createEmptyState() {
+    return {
+      stage: 1,
+      t: 0,
+      elapsed: 0,
+      status: "play",
+      done: false,
+      outcome: null,
+      winGrace: -1,
+      bCount: 0,
+      bx: new Float32Array(MAX_BALLS),
+      by: new Float32Array(MAX_BALLS),
+      bvx: new Float32Array(MAX_BALLS),
+      bvy: new Float32Array(MAX_BALLS),
+      br: new Float32Array(MAX_BALLS),
+      btype: new Uint8Array(MAX_BALLS),
+      bhue: new Uint8Array(MAX_BALLS),
+      balive: new Uint8Array(MAX_BALLS),
+      blife: new Float32Array(MAX_BALLS),
+      gridHead: new Int16Array(GRID_CELLS),
+      gridNext: new Int16Array(MAX_BALLS),
+      ambHead: 0,
+      ambKind: new Uint8Array(MAX_AMBIENT),
+      ambX: new Float32Array(MAX_AMBIENT),
+      ambY: new Float32Array(MAX_AMBIENT),
+      ambVx: new Float32Array(MAX_AMBIENT),
+      ambVy: new Float32Array(MAX_AMBIENT),
+      ambR: new Float32Array(MAX_AMBIENT),
+      ambLife: new Float32Array(MAX_AMBIENT),
+      ambMax: new Float32Array(MAX_AMBIENT),
+      ambCol: new Array(MAX_AMBIENT),
+      walls: [],
+      pins: [],
+      totalGold: 0,
+      savedGold: 0,
+      steamThrottle: 0,
+      steamShockThrottle: 0,
+      acidDrainThrottle: 0,
+      acidRushingT: 0,
+      ambientTimer: 0,
+      chestBounce: 0,
+      mascotCheer: 0,
+      mascotPanic: 0,
+      hazardNear: false,
+      alchemyWaveT: 0,
+      alchemyX: 270,
+      alchemyY: 440,
+      frostFlash: 0,
+      hintPinId: null,
+      dragPin: null,
+      dragStartX: 0,
+      dragStartY: 0,
+      dragMoved: 0,
+      dragBaseProg: 0,
+      dragSparkThrottle: 0
+    };
+  }
+
+  function distToSeg(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1;
+    var dy = y2 - y1;
+    var l2 = dx * dx + dy * dy;
+    if (l2 === 0) return Math.hypot(px - x1, py - y1);
+    var t = (px - x1) * dx + (py - y1) * dy;
+    t = t < 0 ? 0 : (t > l2 ? 1 : t / l2);
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function pinShiftX(p) {
+    return p.isHoriz ? p.dir * p.prog * p.pullDist : 0;
+  }
+
+  function pinShiftY(p) {
+    return p.isHoriz ? 0 : -p.prog * p.pullDist;
+  }
+
+  function triggerPinPull(st, pin, ctxApi) {
+    if (!pin || pin.pulled) return;
+    pin.pulled = true;
+    pin.recoil = 1.0;
+    pin.afterimage = 1.0;
+    if (st.hintPinId === pin.id) st.hintPinId = null;
+    var sx = pinShiftX(pin);
+    var sy = pinShiftY(pin);
+    playStudioAudio(ctxApi, "pin_slide", "unlock", { x: pin.hx + sx });
+    if (ctxApi && typeof ctxApi.triggerHitStop === "function") ctxApi.triggerHitStop(20);
+    safeShake(ctxApi, 5.5);
+    /* Flying golden 'streak' rivet sparks + crisp sparkles */
+    safeBurst(ctxApi, pin.hx + sx, pin.hy + sy, 14, ["#ffd740", "#ffffff", pin.col], 110, 310, 180, 2.5, 5.5, 0.45, "streak");
+    safeBurst(ctxApi, pin.hx + sx, pin.hy + sy, 8, ["#ffffff", "#ffe066"], 60, 180, 140, 3, 6, 0.48, "star");
+    /* Billowing basalt 'smoke' dust puffs at pin socket */
+    var sockX = pin.dir === 1 ? pin.x2 : pin.x1;
+    var sockY = pin.dir === 1 ? pin.y2 : pin.y1;
+    safeBurst(ctxApi, sockX, sockY, 7, ["#b0bec5", "#cfd8dc", "#78909c"], 28, 105, -45, 5, 10, 0.55, "smoke");
+    spawnAmbient(st, 2, sockX, sockY - 3, -pin.dir * 26, -34, 7, 0.52, "#90a4ae");
+    spawnAmbient(st, 2, sockX, sockY + 3, pin.dir * 18, -28, 5.5, 0.48, "#b0bec5");
+  }
+
+  function findHitPin(st, x, y) {
+    var best = null;
+    var bestDist = 54;
+    for (var i = 0; i < st.pins.length; i++) {
+      var p = st.pins[i];
+      if (p.pulled) continue;
+      var sx = pinShiftX(p);
+      var sy = pinShiftY(p);
+      var dh = Math.hypot(x - (p.hx + sx), y - (p.hy + sy));
+      var dm = distToSeg(x, y, p.x1 + sx, p.y1 + sy, p.x2 + sx, p.y2 + sy);
+      var d = Math.min(dh, dm + 10);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  function collideSegIdx(st, i, x1, y1, x2, y2, thick, bounce, sdt) {
+    var bx = st.bx[i];
+    var by = st.by[i];
+    var dx = x2 - x1;
+    var dy = y2 - y1;
+    var l2 = dx * dx + dy * dy;
+    var t = 0;
+    if (l2 > 0) {
+      t = ((bx - x1) * dx + (by - y1) * dy) / l2;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+    }
+    var cx = x1 + t * dx;
+    var cy = y1 + t * dy;
+    var nx = bx - cx;
+    var ny = by - cy;
+    var minD = st.br[i] + thick;
+    var distSq = nx * nx + ny * ny;
+    if (distSq < minD * minD && distSq > 0.000001) {
+      var dist = Math.sqrt(distSq);
+      nx /= dist;
+      ny /= dist;
+      st.bx[i] = cx + nx * minD;
+      st.by[i] = cy + ny * minD;
+      var vx = st.bvx[i];
+      var vy = st.bvy[i];
+      var vn = vx * nx + vy * ny;
+      if (vn < 0) {
+        vx -= (1 + bounce) * vn * nx;
+        vy -= (1 + bounce) * vn * ny;
+      }
+      /* Time-step-independent tangential friction (invariant across 60/120/240 FPS) */
+      var tx = -ny;
+      var ty = nx;
+      var vt = vx * tx + vy * ty;
+      var damp = Math.exp(-2.8 * sdt);
+      var dvt = vt * (damp - 1);
+      st.bvx[i] = vx + dvt * tx;
+      st.bvy[i] = vy + dvt * ty;
+    }
+  }
+
+  function failVault(st, ctxApi, reasonKey, fx, fy, cols) {
+    if (st.status !== "play") return;
+    st.status = "lose";
+    st.done = true;
+    st.outcome = "lose";
+    st.mascotPanic = 2.0;
+    if (ctxApi && typeof ctxApi.setVignette === "function") ctxApi.setVignette(null, 0);
+    if (ctxApi && typeof ctxApi.triggerScreenFlash === "function") {
+      ctxApi.triggerScreenFlash(reasonKey === "lavaFail" ? "#ff5722" : "#39ff14", 0.25, 0.28);
+    }
+    safeShake(ctxApi, 11);
+    safeBurst(ctxApi, fx, fy, 26, cols, 60, 230, 120, 4, 9, 0.8);
+    playStudioAudio(ctxApi, reasonKey === "lavaFail" ? "lava_trap" : "defeat", "lose", { x: fx });
+    if (ctxApi && typeof ctxApi.finish === "function") {
+      ctxApi.finish(false, T(ctxApi, reasonKey), 0, 0);
+    }
+  }
+
+  function winVault(st, ctxApi) {
+    if (st.status !== "play") return;
+    st.status = "win";
+    st.done = true;
+    st.outcome = "win";
+    st.mascotCheer = 2.5;
+    st.chestBounce = 1.0;
+    var ratio = st.savedGold / Math.max(1, st.totalGold);
+    var stars = (ratio >= 0.9 && st.elapsed <= 22) ? 3 : (ratio >= 0.8 ? 2 : 1);
+    playStudioAudio(ctxApi, "pin_win", "winbig", { x: 270 });
+    if (ctxApi && typeof ctxApi.setVignette === "function") ctxApi.setVignette(null, 0);
+    if (ctxApi && typeof ctxApi.triggerZoomPulse === "function") ctxApi.triggerZoomPulse(1.06, 0.34, 270, 680);
+    if (ctxApi && typeof ctxApi.triggerScreenFlash === "function") ctxApi.triggerScreenFlash("#ffd700", 0.24, 0.3);
+    if (ctxApi && typeof ctxApi.spawnShockwave === "function") ctxApi.spawnShockwave(270, 665, 230, "#ffd700", 6.5);
+    if (ctxApi && typeof ctxApi.spawnFlyingCoins === "function") ctxApi.spawnFlyingCoins(270, 650, 14);
+    safeBurst(ctxApi, 270, 660, 28, ["#ffd700", "#ffffff", "#3ef29d", "#ff4081"], 95, 340, 210, 4, 9, 0.95, "star");
+    safeBurst(ctxApi, 270, 660, 22, ["#ffd700", "#fff59d", "#ffffff"], 120, 360, 240, 3, 6.5, 0.72, "streak");
+    safeFloat(ctxApi, 270, 610, T(ctxApi, "jackpot"), "#ffe066", 24);
+    if (ctxApi && typeof ctxApi.finish === "function") {
+      ctxApi.finish(true, T(ctxApi, "win"), 150, stars);
+    }
+  }
+
+  function neutralizeLavaPair(st, a, b, ctxApi) {
+    var mx = (st.bx[a] + st.bx[b]) * 0.5;
+    var my = (st.by[a] + st.by[b]) * 0.5;
+
+    /* Solidify lava into brief dark-obsidian rock pebble that tumbles & crumbles cleanly */
+    var rockIdx = st.btype[a] === TYPE_LAVA ? a : b;
+    var waterIdx = rockIdx === a ? b : a;
+    st.balive[waterIdx] = 0;
+    st.btype[rockIdx] = TYPE_ROCK;
+    st.br[rockIdx] = 4.5;
+    st.blife[rockIdx] = 0.38;
+    st.bvx[rockIdx] *= 0.35;
+    st.bvy[rockIdx] *= 0.35;
+
+    /* Splash-cool adjacent lava within 44px so narrow chutes never strand single embers */
+    for (var k = 0; k < st.bCount; k++) {
+      if (st.balive[k] !== 1 || st.btype[k] !== TYPE_LAVA) continue;
+      var ddx = st.bx[k] - mx;
+      var ddy = st.by[k] - my;
+      /* Splash-cool adjacent lava within 64px so corner embers never strand */
+      if (ddx * ddx + ddy * ddy < 4096) {
+        st.btype[k] = TYPE_ROCK;
+        st.br[k] = 4.5;
+        st.blife[k] = 0.36;
+      }
+    }
+
+    if (st.steamThrottle <= 0) {
+      playStudioAudio(ctxApi, "pin_obsidian", "gelo", { x: mx });
+      st.steamThrottle = 0.085;
+      safeFloat(ctxApi, mx, my - 12, T(ctxApi, "coolSteam"), "#b2ffff", 15);
+    }
+    if (st.steamShockThrottle <= 0) {
+      st.steamShockThrottle = 0.16;
+      if (ctxApi && typeof ctxApi.spawnShockwave === "function") ctxApi.spawnShockwave(mx, my, 78, "#80f5ff", 4.5);
+    }
+    spawnAmbient(st, 2, mx - 4, my, -22 - rng(ctxApi) * 18, -62 - rng(ctxApi) * 38, 7.5 + rng(ctxApi) * 4, 0.62, "#e0f7fa");
+    spawnAmbient(st, 2, mx + 5, my - 2, 22 + rng(ctxApi) * 18, -74 - rng(ctxApi) * 42, 6.5 + rng(ctxApi) * 5, 0.68, "#ffffff");
+    safeBurst(ctxApi, mx, my, 6, ["#ffffff", "#e0f7fa", "#b2ebf2"], 25, 95, -90, 7, 14, 0.65, "smoke");
+    safeBurst(ctxApi, mx, my, 5, ["#ffee58", "#ff9100", "#ffffff"], 70, 190, 120, 2, 4.5, 0.42, "streak");
+  }
+
+  function updatePhysics(st, dt, ctxApi) {
+    if (st.steamThrottle > 0) st.steamThrottle -= dt;
+    if (st.steamShockThrottle > 0) st.steamShockThrottle -= dt;
+    if (st.acidDrainThrottle > 0) st.acidDrainThrottle -= dt;
+    if (st.acidRushingT > 0) st.acidRushingT = Math.max(0, st.acidRushingT - dt);
+    if (st.chestBounce > 0) st.chestBounce = Math.max(0, st.chestBounce - dt * 3.8);
+    if (st.mascotCheer > 0) st.mascotCheer = Math.max(0, st.mascotCheer - dt);
+    if (st.mascotPanic > 0) st.mascotPanic = Math.max(0, st.mascotPanic - dt);
+    if (st.dragSparkThrottle > 0) st.dragSparkThrottle -= dt;
+    if (st.alchemyWaveT > 0) st.alchemyWaveT = Math.max(0, st.alchemyWaveT - dt);
+    if (st.frostFlash > 0) st.frostFlash = Math.max(0, st.frostFlash - dt);
+
+    /* Pin slide, mechanical recoil, afterimage & snap-back animation */
+    for (var pi = 0; pi < st.pins.length; pi++) {
+      var p = st.pins[pi];
+      if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt * 6.5);
+      if (p.afterimage > 0) p.afterimage = Math.max(0, p.afterimage - dt * 2.6);
+      if (p.pulled) {
+        if (p.prog < 1) p.prog = Math.min(1, p.prog + dt * 5.2);
+      } else if (st.dragPin !== p && p.prog > 0) {
+        p.prog = Math.max(0, p.prog - dt * 4.5);
+      }
+    }
+
+    /* Check if drain pin is open */
+    var drainOpen = false;
+    for (var dp = 0; dp < st.pins.length; dp++) {
+      if (st.pins[dp].id === "drain" && st.pins[dp].pulled) {
+        drainOpen = true;
+        break;
+      }
+    }
+
+    var subSteps = 4;
+    var sdt = Math.min(0.025, dt) / subSteps;
+    var count = st.bCount;
+
+    for (var s = 0; s < subSteps; s++) {
+      /* 1. Integrate forces & wall/pin collisions */
+      for (var i = 0; i < count; i++) {
+        if (st.balive[i] !== 1) continue;
+        var bt = st.btype[i];
+
+        if (bt === TYPE_ROCK) {
+          st.blife[i] -= sdt;
+          if (st.blife[i] <= 0) {
+            st.balive[i] = 0;
+            spawnAmbient(st, 2, st.bx[i], st.by[i], (rng(ctxApi) - 0.5) * 28, -50, 5.5, 0.42, "#cfd8dc");
+            continue;
+          }
+        }
+
+        st.bvy[i] += 660 * sdt;
+
+        /* Smooth leftward drain suction for Acid once drain gate is pulled */
+        if (bt === TYPE_ACID && st.by[i] > 372 && st.by[i] < 512) {
+          st.bvx[i] -= (drainOpen ? 760 : 140) * sdt;
+          if (drainOpen && st.by[i] > 466) st.bvy[i] -= 150 * sdt;
+        }
+
+        /* Gentle rightward sweep in Stage 1 so Water thoroughly covers Lava */
+        if (st.stage === 1 && bt === TYPE_WATER && st.by[i] > 385 && st.by[i] < 540) {
+          st.bvx[i] += 55 * sdt;
+        }
+
+        st.bx[i] += st.bvx[i] * sdt;
+        st.by[i] += st.bvy[i] * sdt;
+
+        /* Left toxic disposal drain capture (x < 88, y in 398..505) */
+        if (st.bx[i] < 88 && st.by[i] > 398 && st.by[i] < 505) {
+          st.balive[i] = 0;
+          if (bt === TYPE_ACID) {
+            st.acidRushingT = 0.35;
+            if (st.acidDrainThrottle <= 0) {
+              st.acidDrainThrottle = 0.115;
+              playStudioAudio(ctxApi, "pin_acid", null, { x: 56 });
+              spawnAmbient(st, 1, 56, st.by[i], -35 - rng(ctxApi) * 35, 25 + rng(ctxApi) * 30, 5.5, 0.45, "#39ff14");
+              safeBurst(ctxApi, 72, st.by[i], 4, ["#39ff14", "#b2ff59", "#ffffff"], 45, 130, 120, 2, 4.5, 0.36, "streak");
+            }
+          }
+          continue;
+        }
+
+        /* Outer & internal wall segment collisions */
+        for (var w = 0; w < st.walls.length; w++) {
+          var wl = st.walls[w];
+          collideSegIdx(st, i, wl.x1, wl.y1, wl.x2, wl.y2, 5, bt === TYPE_GOLD ? 0.28 : 0.16, sdt);
+        }
+
+        /* Active pin segment collisions */
+        for (var k = 0; k < st.pins.length; k++) {
+          var pn = st.pins[k];
+          if (pn.prog >= 0.82) continue;
+          var sx = pinShiftX(pn);
+          var sy = pinShiftY(pn);
+          collideSegIdx(st, i, pn.x1 + sx, pn.y1 + sy, pn.x2 + sx, pn.y2 + sy, 6, 0.22, sdt);
+        }
+      }
+
+      /* 2. Spatial Hash Bucket Population */
+      st.gridHead.fill(-1);
+      for (var gi = 0; gi < count; gi++) {
+        if (st.balive[gi] !== 1) continue;
+        var cx = (st.bx[gi] / CELL_SIZE) | 0;
+        var cy = (st.by[gi] / CELL_SIZE) | 0;
+        if (cx < 0) cx = 0;
+        else if (cx >= GRID_COLS) cx = GRID_COLS - 1;
+        if (cy < 0) cy = 0;
+        else if (cy >= GRID_ROWS) cy = GRID_ROWS - 1;
+        var cell = cy * GRID_COLS + cx;
+        st.gridNext[gi] = st.gridHead[cell];
+        st.gridHead[cell] = gi;
+      }
+
+      /* 3. O(N) Neighbor Circle-vs-Circle Collisions & Elemental Reactions */
+      for (var a = 0; a < count; a++) {
+        if (st.balive[a] !== 1) continue;
+        var ax = st.bx[a];
+        var ay = st.by[a];
+        var ar = st.br[a];
+        var at = st.btype[a];
+        var acx = (ax / CELL_SIZE) | 0;
+        var acy = (ay / CELL_SIZE) | 0;
+        if (acx < 0) acx = 0;
+        else if (acx >= GRID_COLS) acx = GRID_COLS - 1;
+        if (acy < 0) acy = 0;
+        else if (acy >= GRID_ROWS) acy = GRID_ROWS - 1;
+
+        var x0 = acx > 0 ? acx - 1 : 0;
+        var x1 = acx < GRID_COLS - 1 ? acx + 1 : GRID_COLS - 1;
+        var y0 = acy > 0 ? acy - 1 : 0;
+        var y1 = acy < GRID_ROWS - 1 ? acy + 1 : GRID_ROWS - 1;
+
+        for (var nyCell = y0; nyCell <= y1; nyCell++) {
+          var rowBase = nyCell * GRID_COLS;
+          for (var nxCell = x0; nxCell <= x1; nxCell++) {
+            var b = st.gridHead[rowBase + nxCell];
+            while (b !== -1) {
+              if (b > a && st.balive[b] === 1) {
+                var dx = st.bx[b] - ax;
+                var dy = st.by[b] - ay;
+                var minD = ar + st.br[b];
+                if (dx > -minD && dx < minD && dy > -minD && dy < minD) {
+                  var distSq = dx * dx + dy * dy;
+                  if (distSq < minD * minD && distSq > 0.00001) {
+                    var bt2 = st.btype[b];
+
+                    /* Water + Lava => Steam & Obsidian Rock */
+                    if ((at === TYPE_WATER && bt2 === TYPE_LAVA) || (at === TYPE_LAVA && bt2 === TYPE_WATER)) {
+                      neutralizeLavaPair(st, a, b, ctxApi);
+                      break;
+                    }
+
+                    /* Acid or Lava touches Gold => Dissolve Gold & Fail! */
+                    if ((at === TYPE_GOLD && (bt2 === TYPE_ACID || bt2 === TYPE_LAVA)) ||
+                        (bt2 === TYPE_GOLD && (at === TYPE_ACID || at === TYPE_LAVA))) {
+                      var isAcid = (at === TYPE_ACID || bt2 === TYPE_ACID);
+                      var mx = (ax + st.bx[b]) * 0.5;
+                      var my = (ay + st.by[b]) * 0.5;
+                      st.balive[a] = 0;
+                      st.balive[b] = 0;
+                      failVault(
+                        st,
+                        ctxApi,
+                        isAcid ? "acidFail" : "lavaFail",
+                        mx,
+                        my,
+                        isAcid ? ["#39ff14", "#b2ff59", "#ffd740"] : ["#ff3d00", "#ff9100", "#ffee58"]
+                      );
+                      break;
+                    }
+
+                    /* Elastic/inelastic separation */
+                    var dist = Math.sqrt(distSq);
+                    var nx = dx / dist;
+                    var ny = dy / dist;
+                    var pen = (minD - dist) * 0.5;
+                    ax -= nx * pen;
+                    ay -= ny * pen;
+                    st.bx[a] = ax;
+                    st.by[a] = ay;
+                    st.bx[b] += nx * pen;
+                    st.by[b] += ny * pen;
+
+                    var rvx = st.bvx[b] - st.bvx[a];
+                    var rvy = st.bvy[b] - st.bvy[a];
+                    var vn = rvx * nx + rvy * ny;
+                    if (vn < 0) {
+                      var imp = -(1 + 0.16) * vn * 0.5;
+                      st.bvx[a] -= imp * nx;
+                      st.bvy[a] -= imp * ny;
+                      st.bvx[b] += imp * nx;
+                      st.bvy[b] += imp * ny;
+                    }
+                  }
+                }
+              }
+              b = st.gridNext[b];
+            }
+            if (st.balive[a] !== 1) break;
+          }
+          if (st.balive[a] !== 1) break;
+        }
+      }
+    }
+
+    /* Check Royal Chest Zone (y >= 648, x in 130..410) & hazard proximity */
+    st.hazardNear = false;
+    if (st.status === "play") {
+      var targetGold = Math.ceil(st.totalGold * 0.70);
+      var instaGold = Math.ceil(st.totalGold * 0.94);
+
+      for (var k = 0; k < count; k++) {
+        if (st.balive[k] !== 1) continue;
+        var ky = st.by[k];
+        var kx = st.bx[k];
+        var kt = st.btype[k];
+        if ((kt === TYPE_ACID || kt === TYPE_LAVA) && ky >= 485) {
+          st.hazardNear = true;
+        }
+        if (ky >= 648 && kx >= 130 && kx <= 410) {
+          if (kt === TYPE_ACID || kt === TYPE_LAVA) {
+            failVault(
+              st,
+              ctxApi,
+              kt === TYPE_ACID ? "acidFail" : "lavaFail",
+              kx,
+              ky,
+              kt === TYPE_ACID ? ["#39ff14", "#76ff03"] : ["#ff3d00", "#ffab00"]
+            );
+            break;
+          } else if (kt === TYPE_GOLD) {
+            st.balive[k] = 2; /* saved inside chest */
+            st.savedGold++;
+            st.chestBounce = 0.75;
+            st.mascotCheer = 0.9;
+            if (st.savedGold % 4 === 1) {
+              playStudioAudio(ctxApi, "pin_coin", "coinfly", { x: kx, combo: st.savedGold });
+              safeBurst(ctxApi, kx, 654, 6, ["#ffd700", "#ffffff", "#fff59d"], 45, 160, 140, 3, 6, 0.48, "star");
+            }
+            if (st.savedGold >= targetGold && st.winGrace < 0) {
+              st.winGrace = 1.55; /* Grace window so remaining falling coins count for 2★ / 3★ */
+            }
+            if (st.savedGold >= instaGold) {
+              winVault(st, ctxApi);
+              break;
+            }
+          } else if (kt === TYPE_ROCK) {
+            /* Harmless obsidian crumbles softly as stone dust */
+            st.balive[k] = 0;
+          }
+        }
+      }
+
+      if (ctxApi && typeof ctxApi.setVignette === "function") {
+        ctxApi.setVignette(st.hazardNear ? "#ff3d00" : null, st.hazardNear ? (0.20 + 0.08 * Math.sin(st.t * 8)) : 0);
+      }
+
+      if (st.status === "play" && st.winGrace >= 0) {
+        st.winGrace -= dt;
+        if (st.winGrace <= 0) {
+          winVault(st, ctxApi);
+        }
+      }
+    }
+  }
+
+  function updateAmbient(st, dt, ctxApi) {
+    st.ambientTimer += dt;
+    if (st.ambientTimer >= 0.11) {
+      st.ambientTimer = 0;
+      /* Torch embers at pillar sconces */
+      spawnAmbient(st, 0, 44 + (rng(ctxApi) - 0.5) * 12, 338, (rng(ctxApi) - 0.5) * 18, -44 - rng(ctxApi) * 28, 2.6, 0.65, "#ffab40");
+      spawnAmbient(st, 0, 496 + (rng(ctxApi) - 0.5) * 12, 338, (rng(ctxApi) - 0.5) * 18, -44 - rng(ctxApi) * 28, 2.6, 0.65, "#ffab40");
+
+      /* Floating golden dungeon dust motes */
+      spawnAmbient(
+        st,
+        3,
+        65 + rng(ctxApi) * 410,
+        240 + rng(ctxApi) * 460,
+        (rng(ctxApi) - 0.5) * 16,
+        -14 - rng(ctxApi) * 18,
+        1.7 + rng(ctxApi) * 1.4,
+        1.45,
+        "#ffe599"
+      );
+
+      /* Acid rising toxic bubbles & Lava embers / steam wisps from active spheres */
+      for (var n = 0; n < 3; n++) {
+        var idx = (rng(ctxApi) * st.bCount) | 0;
+        if (idx < st.bCount && st.balive[idx] === 1) {
+          var bt = st.btype[idx];
+          if (bt === TYPE_ACID) {
+            spawnAmbient(st, 1, st.bx[idx] + (rng(ctxApi) - 0.5) * 7, st.by[idx] - 3, (rng(ctxApi) - 0.5) * 12, -36 - rng(ctxApi) * 24, 3.2, 0.68, "#b2ff59");
+          } else if (bt === TYPE_LAVA) {
+            spawnAmbient(st, 0, st.bx[idx] + (rng(ctxApi) - 0.5) * 6, st.by[idx] - 3, (rng(ctxApi) - 0.5) * 16, -40 - rng(ctxApi) * 28, 2.6, 0.55, "#ffee58");
+            if (n === 0) {
+              spawnAmbient(st, 2, st.bx[idx] + (rng(ctxApi) - 0.5) * 8, st.by[idx] - 6, (rng(ctxApi) - 0.5) * 14, -48 - rng(ctxApi) * 20, 4.5, 0.48, "rgba(255,210,160,0.48)");
+            }
+          }
+        }
+      }
+    }
+
+    for (var i = 0; i < MAX_AMBIENT; i++) {
+      if (st.ambLife[i] <= 0) continue;
+      st.ambLife[i] -= dt;
+      st.ambX[i] += st.ambVx[i] * dt;
+      st.ambY[i] += st.ambVy[i] * dt;
+    }
+  }
+
+  function renderTorchGlow(ctx, glows, x, y, t, phase, coneDir) {
+    var flk = 0.85 + 0.14 * Math.sin(t * 13 + phase) + 0.08 * Math.cos(t * 21 + phase);
+    var rad = 78 * flk;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    /* Volumetric angled torchlight cone sweeping into vault chamber */
+    if (coneDir) {
+      ctx.globalAlpha = 0.14 * flk;
+      ctx.fillStyle = "#ffba42";
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + coneDir * 175, y - 55);
+      ctx.lineTo(x + coneDir * 195, y + 110);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (glows && glows.torch) {
+      ctx.globalAlpha = 0.72 * flk;
+      ctx.drawImage(glows.torch, x - rad, y - rad, rad * 2, rad * 2);
+    } else {
+      var gr = ctx.createRadialGradient(x, y, 4, x, y, rad);
+      gr.addColorStop(0, "rgba(255,238,88,0.48)");
+      gr.addColorStop(0.35, "rgba(255,111,0,0.22)");
+      gr.addColorStop(1, "rgba(255,111,0,0)");
+      ctx.fillStyle = gr;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawSweatDrop(ctx, x, y, sc) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.quadraticCurveTo(5, 1, 4, 4);
+    ctx.arc(0, 4, 4, 0, Math.PI);
+    ctx.quadraticCurveTo(-5, 1, 0, -6);
+    ctx.closePath();
+    ctx.fillStyle = "#40f5ff";
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderRoyalChestAndMascots(st, ctx, ctxApi, glows) {
+    var imgs = (ctxApi && ctxApi.images) || {};
+    var bounceVal = st.chestBounce > 0 ? Math.abs(Math.sin(st.chestBounce * Math.PI * 3)) : 0;
+    var bounce = bounceVal * 4.5;
+    var cx = 270;
+    var fillPct = Math.min(1, st.savedGold / Math.max(1, st.totalGold));
+
+    /* Radiating golden victory/treasure glow + god-rays behind chest */
+    if (fillPct > 0.02 || st.chestBounce > 0 || st.status === "win") {
+      var rayStrength = st.status === "win" ? 1.0 : Math.min(0.92, fillPct * 0.85 + st.chestBounce * 0.5);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.translate(cx, 654 - bounce);
+      var rayCount = 7;
+      for (var ri = 0; ri < rayCount; ri++) {
+        var rAng = -Math.PI * 0.92 + (ri / (rayCount - 1)) * Math.PI * 0.84 + Math.sin(st.t * 1.6 + ri) * 0.05;
+        var rLen = (st.status === "win" ? 178 : 118) * (0.78 + 0.22 * Math.sin(st.t * 4.5 + ri * 1.3));
+        ctx.save();
+        ctx.rotate(rAng);
+        ctx.globalAlpha = rayStrength * (st.status === "win" ? 0.25 : 0.15);
+        ctx.fillStyle = "#ffe066";
+        ctx.beginPath();
+        ctx.moveTo(0, -4);
+        ctx.lineTo(rLen, -18);
+        ctx.lineTo(rLen, 18);
+        ctx.lineTo(0, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    if (glows && glows.gold && (fillPct > 0.02 || st.status === "win")) {
+      var glowAlpha = st.status === "win" ? (0.78 + 0.2 * Math.sin(st.t * 8)) : (0.3 + fillPct * 0.54);
+      var glowRad = (st.status === "win" ? 136 : (94 + fillPct * 34)) + bounce * 2;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = glowAlpha;
+      ctx.drawImage(glows.gold, cx - glowRad, 676 - glowRad * 0.85, glowRad * 2, glowRad * 1.7);
+      ctx.restore();
+    }
+
+    if (imgReady(imgs.sprite_royal_chest)) {
+      /* Squash-and-stretch impact bounce anchored at chest base */
+      var sxChest = 1 + bounceVal * 0.12;
+      var syChest = 1 - bounceVal * 0.09;
+      ctx.save();
+      ctx.translate(cx, 720);
+      ctx.scale(sxChest, syChest);
+      ctx.drawImage(imgs.sprite_royal_chest, -78, -104 - bounce * 0.5, 156, 136);
+      ctx.restore();
+
+      sculptedFrame(ctxApi, ctx, 190, 712, 160, 24, "gold");
+      ctx.fillStyle = "#ffe066";
+      ctx.font = "900 11.5px Arial, sans-serif";
+      ctx.lineJoin = "round";
+      ctx.miterLimit = 2;
+      if (imgReady(imgs.crown)) {
+        ctx.drawImage(imgs.crown, cx - 58, 716, 17, 14);
+        ctx.textAlign = "left";
+        ctx.fillText(T(ctxApi, "chest"), cx - 36, 728);
+      } else {
+        ctx.textAlign = "center";
+        ctx.fillText(T(ctxApi, "chest"), cx, 728);
+      }
+    } else {
+      /* Fallback Ornate Royal Chest */
+      if (fillPct > 0.02) {
+        var pileH = 14 * fillPct;
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, 662 - bounce, 72, 8 + pileH, 0, Math.PI, 0);
+        ctx.fillStyle = "#ffd700";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#fff59d";
+        ctx.stroke();
+        ctx.restore();
+      }
+      sculptedFrame(ctxApi, ctx, 174, 656 - bounce, 192, 68, "gold");
+      if (imgReady(imgs.crown)) {
+        ctx.drawImage(imgs.crown, cx - 16, 636 - bounce, 32, 24);
+      }
+      ctx.fillStyle = "#ffe066";
+      ctx.font = "900 13px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(T(ctxApi, "chest"), cx, 704 - bounce);
+    }
+
+    /* Live Pandi & Mel Reactions (82px crisp scale, anxious sweat bob on hazard, celebratory squash-jump!) */
+    var idleBob = Math.sin(st.t * 3.4) * 2.5;
+    var anxious = (st.hazardNear && st.status === "play") || st.mascotPanic > 0;
+    var cheering = st.mascotCheer > 0 || st.status === "win";
+    var jumpP = cheering ? Math.abs(Math.sin(st.t * 14)) * 12 : 0;
+    var jumpM = cheering ? Math.abs(Math.cos(st.t * 14)) * 12 : 0;
+    var anxBob = anxious ? Math.sin(st.t * 16) * 2.5 : 0;
+    var panicDx = st.mascotPanic > 0 ? Math.sin(st.t * 40) * 4 : (anxious ? Math.sin(st.t * 18) * 1.5 : 0);
+
+    var pandiY = 642 + idleBob + anxBob - jumpP;
+    var melY = 642 - idleBob - anxBob - jumpM;
+
+    if (imgReady(imgs.pandi)) {
+      ctx.save();
+      ctx.translate(136 + panicDx, pandiY + 82);
+      if (cheering) ctx.scale(1 - jumpP * 0.008, 1 + jumpP * 0.01);
+      ctx.drawImage(imgs.pandi, -41, -82, 82, 82);
+      ctx.restore();
+    }
+    if (imgReady(imgs.mel)) {
+      ctx.save();
+      ctx.translate(404 - panicDx, melY + 82);
+      if (cheering) ctx.scale(1 - jumpM * 0.008, 1 + jumpM * 0.01);
+      ctx.drawImage(imgs.mel, -41, -82, 82, 82);
+      ctx.restore();
+    }
+
+    if (anxious) {
+      var swDrop = (st.t * 28) % 14;
+      drawSweatDrop(ctx, 102, pandiY + 10 + swDrop, 0.95);
+      drawSweatDrop(ctx, 438, melY + 10 + ((swDrop + 7) % 14), 0.95);
+    } else if (cheering) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "#ffe066";
+      drawSparkleGlint(ctx, 136, pandiY - 8, 7);
+      drawSparkleGlint(ctx, 404, melY - 8, 7);
+      ctx.restore();
+    }
+  }
+
+  function drawSparkleGlint(ctx, x, y, sz) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - sz);
+    ctx.lineTo(x + sz * 0.28, y - sz * 0.28);
+    ctx.lineTo(x + sz, y);
+    ctx.lineTo(x + sz * 0.28, y + sz * 0.28);
+    ctx.lineTo(x, y + sz);
+    ctx.lineTo(x - sz * 0.28, y + sz * 0.28);
+    ctx.lineTo(x - sz, y);
+    ctx.lineTo(x - sz * 0.28, y - sz * 0.28);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function renderSpheres(st, ctx, ctxApi, glows) {
+    var imgs = (ctxApi && ctxApi.images) || {};
+    var count = st.bCount;
+    var hasCoin = imgReady(imgs.coin);
+    var hasGem = imgReady(imgs.gem);
+
+    /* Pass 1A: Metaball-style dark outer liquid contour (fuses droplets into cohesive pool!) */
+    ctx.save();
+    for (var gi = 0; gi < count; gi++) {
+      if (st.balive[gi] !== 1) continue;
+      var gt = st.btype[gi];
+      if (gt === TYPE_GOLD || gt === TYPE_ROCK) continue;
+      var gx = st.bx[gi];
+      var gy = st.by[gi];
+      var gRad = st.br[gi] * 1.66;
+      ctx.fillStyle = gt === TYPE_WATER ? "#004b82" : (gt === TYPE_LAVA ? "#781000" : "#0b4d00");
+      ctx.beginPath();
+      ctx.arc(gx, gy, gRad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    /* Pass 1B: Bright overlapping liquid fill (erases internal boundaries between droplets!) */
+    for (var fi = 0; fi < count; fi++) {
+      if (st.balive[fi] !== 1) continue;
+      var ft = st.btype[fi];
+      if (ft === TYPE_GOLD || ft === TYPE_ROCK) continue;
+      var fx = st.bx[fi];
+      var fy = st.by[fi];
+      var fRad = st.br[fi] * 1.36;
+      ctx.fillStyle = ft === TYPE_WATER ? "#00d4ff" : (ft === TYPE_LAVA ? "#ff5c00" : "#35f514");
+      ctx.beginPath();
+      ctx.arc(fx, fy, fRad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    /* Pass 1C: Soft pre-baked additive radial glow halos */
+    if (glows) {
+      ctx.globalCompositeOperation = "lighter";
+      for (var li = 0; li < count; li++) {
+        if (st.balive[li] !== 1) continue;
+        var lt = st.btype[li];
+        if (lt === TYPE_GOLD || lt === TYPE_ROCK) continue;
+        var lx = st.bx[li];
+        var ly = st.by[li];
+        if (lt === TYPE_WATER) {
+          ctx.globalAlpha = 0.42;
+          ctx.drawImage(glows.water, lx - 17, ly - 17, 34, 34);
+        } else if (lt === TYPE_LAVA) {
+          ctx.globalAlpha = 0.56 + 0.14 * Math.sin(st.t * 9 + li);
+          ctx.drawImage(glows.lava, lx - 19, ly - 19, 38, 38);
+        } else if (lt === TYPE_ACID) {
+          ctx.globalAlpha = 0.52 + 0.14 * Math.sin(st.t * 7 + li);
+          ctx.drawImage(glows.acid, lx - 19, ly - 19, 38, 38);
+        }
+      }
+    }
+    ctx.restore();
+
+    /* Pass 2: Studio treasure sprites + sparse cohesive liquid meniscus & bubble accents */
+    for (var i = 0; i < count; i++) {
+      if (st.balive[i] !== 1) continue;
+      var x = st.bx[i];
+      var y = st.by[i];
+      var r = st.br[i];
+      var t = st.btype[i];
+
+      if (t === TYPE_GOLD) {
+        var h = st.bhue[i];
+        var candyImg = h === 2 ? imgs["c" + (i % 6)] : null;
+        var spin = st.t * 3.1 + i * 0.85;
+        if (h === 0 && hasCoin) {
+          var sxScale = 0.72 + 0.28 * Math.abs(Math.cos(spin));
+          var sz = r * 2.38;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.sin(spin * 0.5) * 0.28);
+          ctx.scale(sxScale, 1);
+          ctx.drawImage(imgs.coin, -sz * 0.5, -sz * 0.5, sz, sz);
+          ctx.restore();
+        } else if (h === 1 && hasGem) {
+          var gsz = r * 2.42;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.sin(spin * 0.6) * 0.35);
+          ctx.drawImage(imgs.gem, -gsz * 0.5, -gsz * 0.5, gsz, gsz);
+          ctx.restore();
+        } else if (h === 2 && imgReady(candyImg)) {
+          var csz = r * 2.32;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.cos(spin * 0.55) * 0.38);
+          ctx.drawImage(candyImg, -csz * 0.5, -csz * 0.5, csz, csz);
+          ctx.restore();
+        } else if (h === 0) {
+          /* Fallback Sparkling Gold Coin */
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = "#ffd700";
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = "#fff9c4";
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(x - 2, y - 2, r * 0.42, 0, Math.PI * 2);
+          ctx.fillStyle = "#fffde7";
+          ctx.fill();
+        } else {
+          /* Fallback Faceted Ruby / Amethyst Gem */
+          ctx.beginPath();
+          ctx.moveTo(x, y - r);
+          ctx.lineTo(x + r * 0.92, y);
+          ctx.lineTo(x, y + r);
+          ctx.lineTo(x - r * 0.92, y);
+          ctx.closePath();
+          ctx.fillStyle = h === 1 ? "#ff3d7f" : "#b388ff";
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+        }
+
+        /* Metallic sheen sweep + 4-point star sparkle glint */
+        var sheen = Math.sin(st.t * 4.4 + i * 1.15);
+        if (sheen > 0.78) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = (sheen - 0.78) * 3.4;
+          ctx.strokeStyle = "#fffde7";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(x - r * 0.5, y + r * 0.5);
+          ctx.lineTo(x + r * 0.5, y - r * 0.5);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if ((i & 3) === 0) {
+          var glint = Math.max(0, Math.sin(st.t * 5.2 + i * 1.7));
+          if (glint > 0.65) {
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            ctx.fillStyle = "rgba(255,255,255," + ((glint - 0.65) * 2.6).toFixed(2) + ")";
+            drawSparkleGlint(ctx, x - r * 0.45, y - r * 0.45, 5.5);
+            ctx.restore();
+          }
+        }
+      } else if (t === TYPE_WATER) {
+        /* Cohesive aqua core + sparse sparkling caustic meniscus */
+        ctx.fillStyle = "rgba(115,245,255,0.65)";
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.88, 0, Math.PI * 2);
+        ctx.fill();
+        if ((i & 3) === 0) {
+          var caust = 0.5 + 0.5 * Math.sin(st.t * 6.5 + i * 1.3);
+          ctx.fillStyle = "rgba(235,255,255,0.82)";
+          ctx.beginPath();
+          ctx.arc(x - r * 0.25, y - r * 0.28, r * (0.28 + caust * 0.14), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (t === TYPE_LAVA) {
+        /* Cohesive molten core + sparse glowing magma ember highlights */
+        ctx.fillStyle = "rgba(255,175,30,0.68)";
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+        if ((i & 3) === 0) {
+          ctx.fillStyle = "#fff582";
+          ctx.beginPath();
+          ctx.arc(x - 0.8, y - 0.8, r * 0.42 + Math.sin(st.t * 10 + i) * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (t === TYPE_ACID) {
+        /* Cohesive toxic core + sparse rising bubbles & surface meniscus sheen (every 4th) */
+        ctx.fillStyle = "rgba(145,255,85,0.58)";
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        if ((i & 3) === 0) {
+          var bubY = y + ((Math.sin(st.t * 7 + i * 1.9) * 0.45 - 0.15) * r);
+          ctx.fillStyle = "rgba(238,255,214,0.82)";
+          ctx.beginPath();
+          ctx.arc(x - r * 0.22, bubY, r * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(x, y - r * 0.45, r * 0.48, Math.PI * 1.15, Math.PI * 1.85);
+          ctx.strokeStyle = "rgba(240,255,220,0.75)";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+      } else if (t === TYPE_ROCK) {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = "#212c36";
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = "#ff9100";
+        ctx.stroke();
+      }
+    }
+  }
+
+  function renderWallsAndPins(st, ctx, ctxApi, glows, vaultBaked) {
+    var imgs = (ctxApi && ctxApi.images) || {};
+    var hasGoldPin = imgReady(imgs.sprite_gold_pin);
+
+    /* If vault masonry ramps were not pre-baked (e.g. headless mock), draw ramps directly */
+    if (!vaultBaked) {
+      ctx.lineCap = "round";
+      for (var w = 0; w < st.walls.length; w++) {
+        var wl = st.walls[w];
+        ctx.strokeStyle = "#1b2840";
+        ctx.lineWidth = 15;
+        ctx.beginPath();
+        ctx.moveTo(wl.x1, wl.y1);
+        ctx.lineTo(wl.x2, wl.y2);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffe066";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(wl.x1, wl.y1);
+        ctx.lineTo(wl.x2, wl.y2);
+        ctx.stroke();
+      }
+    }
+
+    /* Interactive Sculpted Gold Key Pins + Glint Sweep + Afterimage + Chevron Arrows */
+    for (var p = 0; p < st.pins.length; p++) {
+      var pn = st.pins[p];
+      if (pn.afterimage > 0) {
+        var asx = pinShiftX(pn);
+        var asy = pinShiftY(pn);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = pn.afterimage * 0.65;
+        ctx.strokeStyle = "#ffd740";
+        ctx.lineWidth = 11 * pn.afterimage;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(pn.hx, pn.hy);
+        ctx.lineTo(pn.hx + asx * 0.88, pn.hy + asy * 0.88);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (pn.prog >= 0.98) continue;
+      var recOffset = pn.recoil > 0 ? (-pn.dir * Math.sin(pn.recoil * Math.PI) * 7) : 0;
+      var sx = pinShiftX(pn) + recOffset;
+      var sy = pinShiftY(pn);
+      var rx = pn.hx + sx;
+      var ry = pn.hy + sy;
+
+      ctx.save();
+      ctx.globalAlpha = 1 - pn.prog * 0.72;
+
+      if (hasGoldPin) {
+        /* If vertical sluice gate (`drain`), draw beveled emerald-gold gate bar first */
+        if (!pn.isHoriz) {
+          ctx.strokeStyle = "#144d22";
+          ctx.lineWidth = 14;
+          ctx.beginPath();
+          ctx.moveTo(pn.x1 + sx, pn.y1 + sy);
+          ctx.lineTo(pn.x2 + sx, pn.y2 + sy);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#39ff14";
+          ctx.lineWidth = 6.5;
+          ctx.beginPath();
+          ctx.moveTo(pn.x1 + sx, pn.y1 + sy);
+          ctx.lineTo(pn.x2 + sx, pn.y2 + sy);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#ffe066";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(pn.x1 + sx, pn.y1 + sy);
+          ctx.lineTo(pn.x2 + sx, pn.y2 + sy);
+          ctx.stroke();
+        }
+
+        var tipX = pn.isHoriz ? ((pn.dir === 1 ? pn.x1 : pn.x2) + sx) : (pn.x1 + 10 + sx);
+        var tipY = pn.isHoriz ? ((pn.dir === 1 ? pn.y1 : pn.y2) + sy) : (ry);
+        var pdx = rx - tipX;
+        var pdy = ry - tipY;
+        var span = Math.max(48, Math.hypot(pdx, pdy));
+        var ang = Math.atan2(pdy, pdx);
+        var drawW = span / 0.76;
+        var drawH = 54 + Math.sin(st.t * 6 + p * 1.4) * 2.2;
+
+        ctx.save();
+        ctx.translate(tipX, tipY);
+        ctx.rotate(ang);
+        if (pn.dir < 0) ctx.scale(1, -1);
+        ctx.drawImage(imgs.sprite_gold_pin, -drawW * 0.03, -drawH * 0.5, drawW, drawH);
+
+        /* Scroll-stopping diagonal white-gold metallic sheen sweep across unpulled shaft */
+        if (!pn.pulled) {
+          var sweepU = ((st.t * 0.82 + p * 0.31) % 1.55) - 0.25;
+          if (sweepU >= 0 && sweepU <= 1) {
+            var swX = -drawW * 0.03 + sweepU * drawW * 0.82;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(-drawW * 0.01, -10, drawW * 0.72, 20);
+            ctx.clip();
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = 0.75 * Math.sin(sweepU * Math.PI);
+            ctx.translate(swX, 0);
+            ctx.rotate(0.48);
+            ctx.fillStyle = "#fffde7";
+            ctx.fillRect(-8, -22, 16, 44);
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+
+        /* Element-coded pulsing jewel halo around key ring so players spot color immediately */
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        var jPulse = 0.42 + 0.25 * Math.sin(st.t * 6 + p * 1.4);
+        ctx.globalAlpha = (1 - pn.prog * 0.72) * jPulse;
+        ctx.strokeStyle = pn.col;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 21, 0, Math.PI * 2);
+        ctx.stroke();
+        if (glows && glows.gold) {
+          ctx.drawImage(glows.gold, rx - 28, ry - 28, 56, 56);
+        }
+        ctx.restore();
+      } else {
+        /* Fallback Geometric Metallic Gold Pin */
+        ctx.strokeStyle = "#4e342e";
+        ctx.lineWidth = 14.5;
+        ctx.beginPath();
+        ctx.moveTo(pn.x1 + sx, pn.y1 + sy);
+        ctx.lineTo(pn.x2 + sx, pn.y2 + sy);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffca28";
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(pn.x1 + sx, pn.y1 + sy);
+        ctx.lineTo(pn.x2 + sx, pn.y2 + sy);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#fff9c4";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(pn.x1 + sx, pn.y1 + sy - 1.5);
+        ctx.lineTo(pn.x2 + sx, pn.y2 + sy - 1.5);
+        ctx.stroke();
+
+        var pulseR = 21.5 + Math.sin(st.t * 6 + p * 1.4) * 2;
+        ctx.beginPath();
+        ctx.arc(rx, ry, pulseR + 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffd54f";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(rx, ry, pulseR - 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = pn.col;
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(rx, ry, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#0b1936";
+        ctx.fill();
+      }
+
+      /* Optimal next-pin highlight beacon (from Gold Boost) */
+      if (!pn.pulled && st.hintPinId === pn.id) {
+        var hPulse = 0.65 + 0.35 * Math.sin(st.t * 9);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = "rgba(255,230,90," + hPulse.toFixed(2) + ")";
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 28 + Math.sin(st.t * 7) * 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      /* Rhythmic Pulsing Triple Pull-Direction Chevron Arrows (>>> / <<<) */
+      if (!pn.pulled) {
+        for (var ci = 0; ci < 3; ci++) {
+          var cPhase = ((st.t * 2.6 + p * 0.3 + ci * 0.24) % 1);
+          var cAlpha = Math.sin(cPhase * Math.PI) * 0.95;
+          var ax = rx + pn.dir * (24 + ci * 7 + cPhase * 10);
+          ctx.save();
+          ctx.globalAlpha = cAlpha;
+          ctx.strokeStyle = ci === 1 ? "#ffe066" : "#ffffff";
+          ctx.lineWidth = 3.0;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(ax - pn.dir * 4.5, ry - 6);
+          ctx.lineTo(ax + pn.dir * 2.5, ry);
+          ctx.lineTo(ax - pn.dir * 4.5, ry + 6);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      ctx.restore();
+    }
+  }
+
+  /* Module Export */
+  var pinVaultMode = {
+    id: "pin_vault",
+    stages: 3,
+    coinReward: 150,
+    themeClass: "m-pins",
+    meta: {
+      pt: {
+        name: COPY.pt.name,
+        hudTitle: "COFRE REAL",
+        desc: COPY.pt.desc,
+        hudHint: COPY.pt.hudHint
+      },
+      en: {
+        name: COPY.en.name,
+        hudTitle: "ROYAL VAULT",
+        desc: COPY.en.desc,
+        hudHint: COPY.en.hudHint
+      }
+    },
+
+    init: function (stage, ctxApi) {
+      ensureBgCache();
+      var st = createEmptyState();
+      buildStage(st, stage || 1, ctxApi);
+      lastActiveState = st;
+      return st;
+    },
+
+    onPointerDown: function (st, x, y, ctxApi) {
+      if (!st || st.status !== "play") return;
+      var hit = findHitPin(st, x, y);
+      if (hit) {
+        st.dragPin = hit;
+        st.dragStartX = x;
+        st.dragStartY = y;
+        st.dragMoved = 0;
+        st.dragBaseProg = hit.prog;
+        playStudioAudio(ctxApi, "pin_tap", "ui", { x: hit.hx + pinShiftX(hit) });
+      }
+    },
+
+    onPointerMove: function (st, x, y, ctxApi) {
+      if (!st || st.status !== "play" || !st.dragPin) return;
+      var p = st.dragPin;
+      if (p.pulled) {
+        st.dragPin = null;
+        return;
+      }
+      var dx = x - st.dragStartX;
+      var dy = y - st.dragStartY;
+      st.dragMoved = Math.max(st.dragMoved, Math.hypot(dx, dy));
+
+      /* Project drag vector along pull direction (always allow horizontal drag along pin dir) */
+      var proj = dx * p.ux + dy * p.uy;
+      var nextProg = Math.max(0, Math.min(1, st.dragBaseProg + proj / 68));
+      p.prog = nextProg;
+
+      if (proj > 6 && st.dragSparkThrottle <= 0) {
+        st.dragSparkThrottle = 0.06;
+        var sx = pinShiftX(p);
+        var sy = pinShiftY(p);
+        spawnAmbient(st, 0, p.hx + sx, p.hy + sy, (rng(ctxApi) - 0.5) * 60, -40 - rng(ctxApi) * 40, 2.8, 0.35, "#ffe066");
+      }
+
+      if (p.prog >= 0.52) {
+        triggerPinPull(st, p, ctxApi);
+        st.dragPin = null;
+      }
+    },
+
+    onPointerUp: function (st, x, y, ctxApi) {
+      if (!st || !st.dragPin) return;
+      var p = st.dragPin;
+      st.dragPin = null;
+      if (st.status !== "play" || p.pulled) return;
+
+      /* Quick tap OR pulled past threshold snaps pin all the way open */
+      if (st.dragMoved < 15 || p.prog >= 0.32) {
+        triggerPinPull(st, p, ctxApi);
+      }
+    },
+
+    update: function (st, dt, ctxApi) {
+      if (!st) return;
+      lastActiveState = st;
+      var clampedDt = Math.min(0.05, Math.max(0.001, dt || (1 / 60)));
+      st.t += clampedDt;
+      if (st.status === "play") st.elapsed += clampedDt;
+      updatePhysics(st, clampedDt, ctxApi);
+      updateAmbient(st, clampedDt, ctxApi);
+    },
+
+    render: function (st, ctx, ctxApi) {
+      if (!st || !ctx) return;
+      var imgs = (ctxApi && ctxApi.images) || {};
+      var glows = ensureGlowCache();
+
+      /* 1. Rich Carved Basalt Backdrop (`bg_pin_vault` -> fallback `bg_pin_dungeon`) */
+      var bgHero = imgReady(imgs.bg_pin_vault) ? imgs.bg_pin_vault : (imgReady(imgs.bg_pin_dungeon) ? imgs.bg_pin_dungeon : null);
+      if (bgHero) {
+        ctx.drawImage(bgHero, 0, 0, W, H);
+      } else {
+        var bg = ensureBgCache();
+        if (bg) {
+          ctx.drawImage(bg, 0, 0);
+        } else {
+          var gr = ctx.createLinearGradient(0, 0, 0, H);
+          gr.addColorStop(0, "#050c1d");
+          gr.addColorStop(0.52, "#0b1d42");
+          gr.addColorStop(1, "#132c5c");
+          ctx.fillStyle = gr;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+
+      /* 2. Pre-Baked Sculpted Royal Basalt & Burnished Gold Vault Chamber + Ramps */
+      var vaultBaked = ensureVaultCache(st);
+      if (vaultBaked) {
+        ctx.drawImage(vaultBaked, 0, 0);
+      } else {
+        sculptedFrame(ctxApi, ctx, 84, 224, 372, 506, "obsidian");
+      }
+
+      /* 3. Flickering Volumetric Wall Torchlight Cones */
+      renderTorchGlow(ctx, glows, 58, 395, st.t, 0.0, 1);
+      renderTorchGlow(ctx, glows, 482, 395, st.t, 2.3, -1);
+      renderTorchGlow(ctx, glows, 44, 268, st.t, 1.1, 0);
+      renderTorchGlow(ctx, glows, 496, 268, st.t, 3.4, 0);
+
+      /* 3. Sculpted Top HUD Safe-Zone Strip (y=182..220) */
+      sculptedFrame(ctxApi, ctx, 34, 182, 472, 38, "gold");
+      ctx.fillStyle = "#ffe066";
+      ctx.font = "900 12px Arial, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(T(ctxApi, "hudHint"), 50, 206);
+
+      var pct = Math.min(100, Math.round((st.savedGold / Math.max(1, Math.ceil(st.totalGold * 0.70))) * 100));
+      if (imgReady(imgs.coin)) {
+        ctx.drawImage(imgs.coin, 428, 190, 22, 22);
+      }
+      ctx.textAlign = "right";
+      ctx.fillStyle = pct >= 100 ? "#3ef29d" : "#ffd740";
+      ctx.font = "900 14.5px Arial, sans-serif";
+      ctx.fillText(pct + "%", 492, 206);
+
+      /* 4. Sculpted Neon-Emerald Left Toxic Disposal Drain Sluice (clear of vault gold rim x=80) */
+      var drainOpen = false;
+      for (var dp = 0; dp < st.pins.length; dp++) {
+        if (st.pins[dp].id === "drain" && st.pins[dp].pulled) {
+          drainOpen = true;
+          break;
+        }
+      }
+      sculptedFrame(ctxApi, ctx, 8, 400, 66, 106, "emerald");
+      if (drainOpen || st.acidRushingT > 0) {
+        /* Spiraling luminous emerald suction ribbons & vortex arcs inside sluice */
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        var rushBoost = st.acidRushingT > 0 ? 1.0 : 0.72;
+        ctx.strokeStyle = "rgba(118,255,3," + (0.72 * rushBoost).toFixed(2) + ")";
+        ctx.lineWidth = 2.4;
+        for (var vr = 0; vr < 3; vr++) {
+          var vAng = st.t * (st.acidRushingT > 0 ? 9.5 : 6.5) + vr * 2.09;
+          ctx.beginPath();
+          ctx.arc(41, 444, 10 + vr * 5.5, vAng, vAng + 1.65);
+          ctx.stroke();
+        }
+        /* Sinuous suction ribbons pulling from throat (x=94) into vortex center (41, 444) */
+        for (var rb = 0; rb < 3; rb++) {
+          var rWave = Math.sin(st.t * 10 + rb * 2.1) * 14;
+          var rSlide = ((st.t * 68 + rb * 18) % 52);
+          ctx.strokeStyle = rb === 1 ? "rgba(220,255,140,0.68)" : "rgba(57,255,20,0.58)";
+          ctx.lineWidth = rb === 1 ? 2.6 : 1.8;
+          ctx.beginPath();
+          ctx.moveTo(96 - rSlide * 0.5, 424 + rb * 20);
+          ctx.quadraticCurveTo(68 - rSlide * 0.4, 444 + rWave, 41, 444);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.miterLimit = 2;
+      ctx.font = "900 10.5px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "#041808";
+      ctx.strokeText(T(ctxApi, "drain"), 41, 495);
+      ctx.fillStyle = "#a6ff5c";
+      ctx.fillText(T(ctxApi, "drain"), 41, 495);
+      ctx.restore();
+
+      /* 5. Expressive Pandi & Mel beside Ornate Royal Chest */
+      renderRoyalChestAndMascots(st, ctx, ctxApi, glows);
+
+      /* 6. Fluid, Acid, Lava, Gold & Gem Spheres */
+      renderSpheres(st, ctx, ctxApi, glows);
+
+      /* 7. Ambient Dust Motes, Acid Bubbles, Steam Wisps & Torch Sparks */
+      for (var ai = 0; ai < MAX_AMBIENT; ai++) {
+        if (st.ambLife[ai] <= 0) continue;
+        var alpha = Math.max(0, Math.min(1, st.ambLife[ai] / st.ambMax[ai]));
+        ctx.save();
+        if (st.ambKind[ai] === 0 || st.ambKind[ai] === 3) {
+          ctx.globalCompositeOperation = "lighter";
+        }
+        ctx.globalAlpha = st.ambKind[ai] === 2 ? alpha * 0.52 : (st.ambKind[ai] === 3 ? alpha * 0.36 : alpha * 0.88);
+        ctx.fillStyle = st.ambCol[ai];
+        ctx.beginPath();
+        ctx.arc(st.ambX[ai], st.ambY[ai], st.ambR[ai] * (st.ambKind[ai] === 2 ? (1.4 - alpha * 0.4) : 1), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      /* 8. Sculpted Gold Key Pins & Mechanical Recoil */
+      renderWallsAndPins(st, ctx, ctxApi, glows, Boolean(vaultBaked));
+
+      /* 9. Alchemy Transmutation Wave & Frost Freeze Flash VFX */
+      if (st.alchemyWaveT > 0) {
+        var awProg = 1 - st.alchemyWaveT / 0.65;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = (1 - awProg) * 0.85;
+        ctx.strokeStyle = "#ffd700";
+        ctx.lineWidth = 8 * (1 - awProg * 0.6);
+        ctx.beginPath();
+        ctx.arc(st.alchemyX, st.alchemyY, 16 + awProg * 210, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#39ff14";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(st.alchemyX, st.alchemyY, 8 + awProg * 165, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (st.frostFlash > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = Math.min(0.45, st.frostFlash * 0.8);
+        ctx.fillStyle = "#40f5ff";
+        ctx.fillRect(86, 226, 368, 500);
+        ctx.restore();
+      }
+    },
+
+    applyBooster: function (st, kind, ctxApi) {
+      if (!st || st.status !== "play") return false;
+      var k = String(kind || "").toLowerCase();
+
+      if (k === "colorbomb" || k === "purify") {
+        var transmuted = 0;
+        var sumX = 0;
+        var sumY = 0;
+        for (var i = 0; i < st.bCount; i++) {
+          if (st.balive[i] === 1 && st.btype[i] === TYPE_ACID) {
+            st.btype[i] = TYPE_GOLD;
+            st.br[i] = 8.1;
+            st.bhue[i] = (i % 5 === 0) ? 1 : ((i % 7 === 0) ? 2 : 0);
+            st.totalGold++;
+            transmuted++;
+            sumX += st.bx[i];
+            sumY += st.by[i];
+            if (transmuted % 3 === 1) {
+              safeBurst(ctxApi, st.bx[i], st.by[i], 5, ["#39ff14", "#ffd700", "#ffffff"], 45, 160, -40, 3, 6, 0.52, "star");
+            }
+          }
+        }
+        st.alchemyWaveT = 0.65;
+        st.alchemyX = transmuted > 0 ? (sumX / transmuted) : 230;
+        st.alchemyY = transmuted > 0 ? (sumY / transmuted) : 440;
+        playStudioAudio(ctxApi, "booster_cast", "unlock", { x: st.alchemyX });
+        if (ctxApi && typeof ctxApi.spawnShockwave === "function") ctxApi.spawnShockwave(st.alchemyX, st.alchemyY, 210, "#ffd700", 6);
+        if (ctxApi && typeof ctxApi.triggerZoomPulse === "function") ctxApi.triggerZoomPulse(1.045, 0.24, st.alchemyX, st.alchemyY);
+        safeShake(ctxApi, 6);
+        safeFloat(ctxApi, st.alchemyX, st.alchemyY - 18, T(ctxApi, "boostPurify"), "#ffd740", 20);
+        return true;
+      }
+
+      if (k === "ufo" || k === "freeze") {
+        var frozen = 0;
+        var fxSum = 0;
+        var fySum = 0;
+        for (var j = 0; j < st.bCount; j++) {
+          if (st.balive[j] === 1 && st.btype[j] === TYPE_LAVA) {
+            st.btype[j] = TYPE_ROCK;
+            st.br[j] = 4.5;
+            st.blife[j] = 0.55;
+            st.bvx[j] *= 0.25;
+            st.bvy[j] *= 0.25;
+            frozen++;
+            fxSum += st.bx[j];
+            fySum += st.by[j];
+            if (frozen % 3 === 1) {
+              safeBurst(ctxApi, st.bx[j], st.by[j], 6, ["#00e5ff", "#ffffff", "#b2ffff"], 45, 160, -60, 3, 6, 0.5, "shard");
+            }
+          }
+        }
+        st.frostFlash = 0.55;
+        var fmx = frozen > 0 ? (fxSum / frozen) : 270;
+        var fmy = frozen > 0 ? (fySum / frozen) : 470;
+        playStudioAudio(ctxApi, "pin_obsidian", "gelo", { x: fmx });
+        if (ctxApi && typeof ctxApi.spawnShockwave === "function") ctxApi.spawnShockwave(fmx, fmy, 180, "#40f5ff", 5.5);
+        safeShake(ctxApi, 5);
+        safeFloat(ctxApi, fmx, fmy - 18, T(ctxApi, "boostFreeze"), "#40f5ff", 19);
+        return true;
+      }
+
+      if (k === "ad" || k === "gold_boost") {
+        var dropCx = st.stage === 1 ? 362 : 270;
+        var dropCy = st.stage === 3 ? 254 : 268;
+        var added = 0;
+        for (var g = 0; g < 12; g++) {
+          var gx = dropCx + ((g % 4) - 1.5) * 18 + (rng(ctxApi) - 0.5) * 6;
+          var gy = dropCy + Math.floor(g / 4) * 14 + (rng(ctxApi) - 0.5) * 4;
+          if (addBall(st, gx, gy, (rng(ctxApi) - 0.5) * 14, 15, 8.1, TYPE_GOLD, g % 3) >= 0) {
+            st.totalGold++;
+            added++;
+          }
+        }
+        /* Highlight optimal next unpulled pin */
+        var order = st.stage === 1 ? ["water", "lava", "gold"] : (st.stage === 2 ? ["drain", "center_trap", "gold"] : ["drain", "water", "center", "gold"]);
+        st.hintPinId = null;
+        for (var oi = 0; oi < order.length; oi++) {
+          for (var pi = 0; pi < st.pins.length; pi++) {
+            if (st.pins[pi].id === order[oi] && !st.pins[pi].pulled) {
+              st.hintPinId = order[oi];
+              break;
+            }
+          }
+          if (st.hintPinId) break;
+        }
+        playStudioAudio(ctxApi, "booster_cast", "coinfly", { x: dropCx });
+        safeBurst(ctxApi, dropCx, dropCy, 18, ["#ffd700", "#40f5ff", "#ffffff"], 50, 170, 120, 3, 6.5, 0.55);
+        safeFloat(ctxApi, dropCx, dropCy - 16, T(ctxApi, "boostGold"), "#ffe066", 20);
+        return added > 0 || Boolean(st.hintPinId);
+      }
+
+      return false;
+    },
+
+    applyRevive: function (st, ctxApi) {
+      if (!st) return false;
+      /* Neutralize all remaining Acid & Lava inside the vault */
+      for (var i = 0; i < st.bCount; i++) {
+        if (st.balive[i] !== 1) continue;
+        if (st.btype[i] === TYPE_ACID) {
+          st.balive[i] = 0;
+          spawnAmbient(st, 2, st.bx[i], st.by[i], (rng(ctxApi) - 0.5) * 30, -55, 6.5, 0.55, "#b2ff59");
+        } else if (st.btype[i] === TYPE_LAVA) {
+          st.btype[i] = TYPE_ROCK;
+          st.br[i] = 4.5;
+          st.blife[i] = 0.35;
+          st.bvx[i] *= 0.25;
+          st.bvy[i] *= 0.25;
+          spawnAmbient(st, 2, st.bx[i], st.by[i], (rng(ctxApi) - 0.5) * 30, -55, 6.5, 0.55, "#e0f7fa");
+        }
+      }
+
+      /* Ensure enough gold remains to still win cleanly */
+      var activeGold = 0;
+      for (var g = 0; g < st.bCount; g++) {
+        if (st.balive[g] === 1 && st.btype[g] === TYPE_GOLD) activeGold++;
+      }
+      var needed = Math.ceil(st.totalGold * 0.72) - (st.savedGold + activeGold);
+      if (needed > 0) {
+        var rCx = st.stage === 1 ? 362 : 270;
+        for (var n = 0; n < needed + 4; n++) {
+          var rx = rCx + ((n % 4) - 1.5) * 18;
+          var ry = 256 + Math.floor(n / 4) * 14;
+          if (addBall(st, rx, ry, 0, 20, 8.1, TYPE_GOLD, n % 3) >= 0) {
+            st.totalGold++;
+          }
+        }
+      }
+
+      st.status = "play";
+      st.done = false;
+      st.outcome = null;
+      st.winGrace = -1;
+      st.mascotPanic = 0;
+      st.hazardNear = false;
+      st.mascotCheer = 1.2;
+      st.alchemyWaveT = 0.65;
+      st.alchemyX = 270;
+      st.alchemyY = 480;
+      playStudioAudio(ctxApi, "revive_save", "revive", { x: 270 });
+      safeBurst(ctxApi, 270, 500, 28, ["#ffd700", "#3ef29d", "#ffffff"], 70, 250, 140, 3.5, 7, 0.7);
+      safeFloat(ctxApi, 270, 440, T(ctxApi, "revived"), "#3ef29d", 22);
+      return true;
+    },
+
+    getChoreoScript: function (ctxApi) {
+      /* Dramatic 13s fail-then-solve Stage 2 showcase (works with host pointer routing & no-arg fn) */
+      return [
+        { kind: "move", t0: 0.2, t1: 1.15, x0: 270, y0: 620, x1: 368, y1: 476 },
+        { kind: "tap", t: 1.2, x: 368, y: 476 },
+        {
+          kind: "tap",
+          t: 4.85,
+          x: 270,
+          y: 500,
+          fn: function (st, api) {
+            var target = st || lastActiveState;
+            var cApi = api || ctxApi;
+            if (!target) return;
+            buildStage(target, 2, cApi);
+            safeBanner(cApi, T(cApi, "choreoPrompt"), "#40f5ff", 1.25);
+          }
+        },
+        { kind: "move", t0: 5.0, t1: 5.8, x0: 270, y0: 500, x1: 56, y1: 448 },
+        { kind: "tap", t: 5.85, x: 56, y: 448 },
+        { kind: "move", t0: 6.3, t1: 7.55, x0: 56, y0: 448, x1: 368, y1: 476 },
+        { kind: "tap", t: 7.65, x: 368, y: 476 },
+        { kind: "move", t0: 7.8, t1: 8.45, x0: 368, y0: 476, x1: 422, y1: 355 },
+        { kind: "tap", t: 8.5, x: 422, y: 355 }
+      ];
+    }
+  };
+
+  window.SWEETRY_MODES = window.SWEETRY_MODES || {};
+  window.SWEETRY_MODES.pin_vault = pinVaultMode;
+})();
