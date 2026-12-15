@@ -6,20 +6,20 @@
       "created": "2026-12-12T03:26:45Z"
     },
     "11": {
-      "version": "1.0.9-ota6",
-      "files_url": "https://sweetrygame.github.io/ota/1.0.9-ota6.json",
-      "files": 305,
-      "changed_vs_store": 183,
-      "download_bytes": 27471568,
-      "created": "2026-12-15T17:38:03Z"
+      "version": "1.0.9-ota7",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.9-ota7.json",
+      "files": 299,
+      "changed_vs_store": 177,
+      "download_bytes": 18656124,
+      "created": "2026-12-15T21:21:08Z"
     },
     "12": {
-      "version": "1.0.10-ota1",
-      "files_url": "https://sweetrygame.github.io/ota/1.0.10-ota1.json",
-      "files": 305,
+      "version": "1.0.10-ota2",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.10-ota2.json",
+      "files": 299,
       "changed_vs_store": 137,
-      "download_bytes": 5971507,
-      "created": "2026-12-15T17:38:03Z"
+      "download_bytes": 5970384,
+      "created": "2026-12-15T21:21:08Z"
     }
   }
 }
