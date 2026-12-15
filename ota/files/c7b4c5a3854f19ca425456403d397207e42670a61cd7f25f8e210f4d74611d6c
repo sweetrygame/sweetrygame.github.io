@@ -1,0 +1,572 @@
+/* ============================================================================
+ * Sweetry — Studio Reactive Mascot Rig v3 (Pandi & Mel)
+ * Damped spring-damper physics + smooth alpha cross-fade pose blending
+ * Subtle, natural event-driven reactions to player hits, combos & mistakes
+ * Pure Canvas2D gradients & transforms (0 shadowBlur, 60 FPS Android safe)
+ * ============================================================================ */
+(function () {
+  "use strict";
+
+  if (window.SWEETRY_MASCOT && window.SWEETRY_MASCOT.VERSION >= 3) return;
+
+  var STATES = ["idle", "panic", "action", "cheer", "hurt"];
+  var POSE_KEYS = ["idle", "idle2", "panic", "panic2", "action", "cheer", "cheer2", "hurt"];
+  var URLS = {
+    pandi_idle: "assets/mascot_pandi_aaa.png?v=mp12",
+    pandi_idle2: "assets/mascot_pandi_idle2.png?v=mp12",
+    pandi_panic: "assets/mascot_pandi_panic.png?v=mp12",
+    pandi_panic2: "assets/mascot_pandi_panic2.png?v=mp12",
+    pandi_action: "assets/mascot_pandi_action.png?v=mp12",
+    pandi_cheer: "assets/mascot_pandi_cheer.png?v=mp12",
+    pandi_cheer2: "assets/mascot_pandi_cheer2.png?v=mp12",
+    pandi_hurt: "assets/mascot_pandi_hurt.png?v=mp12",
+    mel_idle: "assets/mascot_mel_aaa.png?v=mp12",
+    mel_idle2: "assets/mascot_mel_idle2.png?v=mp12",
+    mel_panic: "assets/mascot_mel_panic.png?v=mp12",
+    mel_panic2: "assets/mascot_mel_panic2.png?v=mp12",
+    mel_action: "assets/mascot_mel_action.png?v=mp12",
+    mel_cheer: "assets/mascot_mel_cheer.png?v=mp12",
+    mel_cheer2: "assets/mascot_mel_cheer2.png?v=mp12",
+    mel_hurt: "assets/mascot_mel_hurt.png?v=mp12"
+  };
+
+  var CACHE = {};
+  var RIGS = {};
+  var CONFETTI_COLS = ["#ffe066", "#ff7eb6", "#6de8ff", "#7cf2b4", "#ffb566"];
+
+  function preload() {
+    var keys = Object.keys(URLS);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (!CACHE[k]) {
+        var im = new Image();
+        im.src = URLS[k];
+        CACHE[k] = im;
+      }
+    }
+  }
+
+  function imgReady(im) {
+    return !!(im && im.complete && im.naturalWidth > 0);
+  }
+
+  function resolveLang(optLang) {
+    var l = optLang;
+    if (!l) {
+      try {
+        if (window.DV_ARCADE && typeof window.DV_ARCADE.getLang === "function") {
+          l = window.DV_ARCADE.getLang();
+        }
+      } catch (_) {}
+    }
+    if (!l) {
+      try {
+        if (window.DV_I18N && window.DV_I18N.lang) l = window.DV_I18N.lang;
+      } catch (_) {}
+    }
+    if (!l) {
+      try {
+        l = navigator.language || "pt";
+      } catch (_) {
+        l = "pt";
+      }
+    }
+    return String(l).toLowerCase().indexOf("en") === 0 ? "en" : "pt";
+  }
+
+  function normalizeState(state) {
+    var s = String(state || "idle").toLowerCase();
+    return STATES.indexOf(s) >= 0 ? s : "idle";
+  }
+
+  function getImgByPose(who, poseKey, imgs) {
+    preload();
+    var w = who === "mel" ? "mel" : "pandi";
+    var pk = POSE_KEYS.indexOf(poseKey) >= 0 ? poseKey : "idle";
+    var mapKey = w + "_" + pk;
+    if (imgs && imgReady(imgs[mapKey])) return imgs[mapKey];
+    if (imgReady(CACHE[mapKey])) return CACHE[mapKey];
+    var baseKey = pk.replace(/2$/, "");
+    if (baseKey !== pk) {
+      var fbKey = w + "_" + baseKey;
+      if (imgs && imgReady(imgs[fbKey])) return imgs[fbKey];
+      if (imgReady(CACHE[fbKey])) return CACHE[fbKey];
+    }
+    if (imgs && imgReady(imgs[w])) return imgs[w];
+    if (imgReady(CACHE[w + "_idle"])) return CACHE[w + "_idle"];
+    return null;
+  }
+
+  function getImg(who, state, imgs) {
+    return getImgByPose(who, normalizeState(state), imgs);
+  }
+
+  function allReady() {
+    preload();
+    var keys = Object.keys(URLS);
+    for (var i = 0; i < keys.length; i++) {
+      if (!imgReady(CACHE[keys[i]])) return false;
+    }
+    return true;
+  }
+
+  function ensureRig(id, t, st) {
+    var r = RIGS[id];
+    if (!r || t < r.lastT - 0.05 || t - r.lastT > 0.75) {
+      r = {
+        lastT: t,
+        state: st,
+        curPose: st,
+        prevPose: st,
+        fade: 1,
+        x: 0, vx: 0,
+        y: 0, vy: 0,
+        sx: 1, vsx: 0,
+        sy: 1, vsy: 0,
+        rot: 0, vrot: 0,
+        skew: 0, vskew: 0,
+        reactKind: null,
+        reactStart: -99,
+        reactDur: 0,
+        reactFired: true
+      };
+      RIGS[id] = r;
+    }
+    return r;
+  }
+
+  function triggerBurst(id, kind, t, delay) {
+    if (!id) return;
+    var now = typeof t === "number" ? t : 0;
+    var d = typeof delay === "number" ? Math.max(0, delay) : 0;
+    var r = ensureRig(id, now, "idle");
+    var k = String(kind || "hit").toLowerCase();
+    if (k === "hype") k = "combo";
+    if (k === "hurt" || k === "panic") k = "miss";
+    r.reactKind = k;
+    r.reactStart = now + d;
+    r.reactDur = k === "combo" ? 0.85 : (k === "cheer" ? 0.95 : (k === "miss" ? 0.80 : 0.62));
+    r.reactFired = false;
+  }
+
+  function stepSpring(val, vel, target, stiffness, damping, dt) {
+    var acc = (target - val) * stiffness - vel * damping;
+    var nv = vel + acc * dt;
+    return [val + nv * dt, nv];
+  }
+
+  function selectNaturalPose(st, t, phaseOffset, reactKind, reactAge, reactDur, cheerLift) {
+    if (reactKind && reactAge >= 0 && reactAge < reactDur) {
+      if (reactKind === "hit") return "action";
+      if (reactKind === "combo") return reactAge < 0.42 ? "cheer2" : "cheer";
+      if (reactKind === "cheer") return reactAge < 0.45 ? "cheer2" : "cheer";
+      if (reactKind === "miss") return "hurt";
+    }
+    if (st === "idle") {
+      var cyc = (t + phaseOffset * 3.1) % 5.8;
+      return cyc >= 5.15 ? "idle2" : "idle";
+    }
+    if (st === "panic") {
+      var pcyc = (t + phaseOffset * 1.9) % 3.2;
+      return pcyc >= 2.70 ? "panic2" : "panic";
+    }
+    if (st === "action") {
+      return "action";
+    }
+    if (st === "cheer") {
+      return cheerLift > 0.58 ? "cheer2" : "cheer";
+    }
+    if (st === "hurt") {
+      return "hurt";
+    }
+    return "idle";
+  }
+
+  function drawSweatDrop(ctx, x, y, sc, alpha) {
+    if (alpha <= 0.02) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    ctx.fillStyle = "#8cf8ff";
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -7);
+    ctx.quadraticCurveTo(5.5, 1.5, 0, 5.5);
+    ctx.quadraticCurveTo(-5.5, 1.5, 0, -7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSparkle(ctx, x, y, r, col, alpha) {
+    if (r < 0.8 || alpha <= 0.02) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.fillStyle = col || "#ffe680";
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.quadraticCurveTo(r * 0.14, -r * 0.14, r, 0);
+    ctx.quadraticCurveTo(r * 0.14, r * 0.14, 0, r);
+    ctx.quadraticCurveTo(-r * 0.14, r * 0.14, -r, 0);
+    ctx.quadraticCurveTo(-r * 0.14, -r * 0.14, 0, -r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCallout(ctx, x, y, text, bg, borderCol, txtCol, sc) {
+    if (!text) return;
+    ctx.save();
+    var bx = Math.max(58, Math.min(482, x));
+    var by = Math.max(40, y);
+    ctx.translate(bx, by);
+    ctx.scale(sc, sc);
+    ctx.font = "900 12px 'Fredoka','Nunito',Arial,sans-serif";
+    var tw = ctx.measureText(text).width;
+    var pw = Math.max(46, tw + 18);
+    var ph = 22;
+    var x0 = -pw * 0.5;
+    var y0 = -ph * 0.5;
+
+    ctx.fillStyle = "rgba(18,4,28,0.34)";
+    ctx.beginPath();
+    ctx.roundRect(x0, y0 + 2, pw, ph, 11);
+    ctx.fill();
+
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x0, y0, pw, ph, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = txtCol;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 0, y0 + ph * 0.52);
+    ctx.restore();
+  }
+
+  function draw(ctx, who, state, opts) {
+    var o = opts || {};
+    var st = normalizeState(state);
+    var t = typeof o.t === "number" ? o.t : 0;
+    var size = o.size || 84;
+    var cx = o.x || 0;
+    var cy = o.y || 0;
+    var flipX = !!o.flipX;
+    var lang = resolveLang(o.lang);
+    var phaseOffset = who === "mel" ? 1.15 : 0;
+    var dir = flipX ? -1 : 1;
+
+    var key = o.id || ("anon_" + who);
+    var rig = ensureRig(key, t, st);
+    var dt = Math.max(0, Math.min(0.05, t - rig.lastT));
+    rig.lastT = t;
+
+    /* Subtle automatic reaction only on significant state changes */
+    if (rig.state !== st) {
+      if (st === "cheer" && (!rig.reactKind || rig.reactAge > rig.reactDur)) {
+        triggerBurst(key, "cheer", t, who === "mel" ? 0.10 : 0);
+      } else if (st === "hurt" && (!rig.reactKind || rig.reactAge > rig.reactDur)) {
+        triggerBurst(key, "miss", t, who === "mel" ? 0.08 : 0);
+      }
+      rig.state = st;
+    }
+
+    /* Fire scheduled spring impulse once delay elapses */
+    var reactAge = t - rig.reactStart;
+    if (rig.reactKind && !rig.reactFired && reactAge >= 0) {
+      rig.reactFired = true;
+      if (rig.reactKind === "hit") {
+        rig.vy -= 92;
+        rig.vsx += 0.9;
+        rig.vsy -= 0.9;
+        rig.vskew += dir * 0.45;
+      } else if (rig.reactKind === "combo") {
+        rig.vy -= 148;
+        rig.vsx -= 1.05;
+        rig.vsy += 1.15;
+        rig.vrot += dir * 0.55;
+      } else if (rig.reactKind === "cheer") {
+        rig.vy -= 165;
+        rig.vsx -= 1.15;
+        rig.vsy += 1.25;
+        rig.vrot += dir * 0.48;
+      } else if (rig.reactKind === "miss") {
+        rig.vx -= dir * 68;
+        rig.vsx += 1.2;
+        rig.vsy -= 1.2;
+        rig.vrot -= dir * 1.15;
+        rig.vskew -= dir * 0.85;
+      }
+    }
+
+    /* Organic restrained base targets */
+    var tx = 0;
+    var ty = 0;
+    var tsx = 1.0;
+    var tsy = 1.0;
+    var trot = o.tilt || 0;
+    var tskew = 0;
+    var cheerLift = 0;
+
+    if (st === "idle") {
+      var br = Math.sin(t * 2.0 + phaseOffset * 2.1);
+      tsx = 1 + br * 0.022;
+      tsy = 1 - br * 0.022;
+      ty = Math.sin(t * 1.85 + phaseOffset * 1.7) * 1.6;
+      trot += Math.sin(t * 1.45 + phaseOffset) * 0.032;
+    } else if (st === "panic") {
+      var pBreath = Math.sin(t * 4.2 + phaseOffset * 2.0);
+      tx = Math.sin(t * 9.5 + phaseOffset) * 1.4;
+      ty = Math.abs(Math.sin(t * 4.2 + phaseOffset)) * -2.8;
+      tsx = 1 + pBreath * 0.035;
+      tsy = 1 - pBreath * 0.035;
+      trot += Math.sin(t * 3.8 + phaseOffset) * 0.052;
+      tskew = Math.sin(t * 4.5 + phaseOffset) * 0.035;
+    } else if (st === "action") {
+      var ab = Math.sin(t * 3.4 + phaseOffset);
+      ty = -Math.abs(ab) * 2.8;
+      tsx = 1 - Math.abs(ab) * 0.025;
+      tsy = 1 + Math.abs(ab) * 0.025;
+      tskew = dir * 0.045 + Math.sin(t * 2.6 + phaseOffset) * 0.02;
+      trot += -dir * 0.035;
+    } else if (st === "cheer") {
+      var cu = (t * 0.85 + phaseOffset * 0.25) % 1.0;
+      var arc = Math.sin(cu * Math.PI);
+      cheerLift = arc;
+      ty = -arc * 14.0;
+      tsx = 1 - arc * 0.055;
+      tsy = 1 + arc * 0.065;
+      trot += Math.sin(t * 3.0 + phaseOffset) * 0.05;
+      tskew = Math.sin(t * 3.0 + phaseOffset) * 0.035;
+    } else if (st === "hurt") {
+      var hb = Math.sin(t * 2.8 + phaseOffset);
+      ty = Math.abs(hb) * 1.6;
+      tsx = 1.03 - Math.abs(hb) * 0.02;
+      tsy = 0.97 + Math.abs(hb) * 0.02;
+      trot += -dir * 0.075 + Math.sin(t * 3.2 + phaseOffset) * 0.04;
+    }
+
+    /* Integrate spring-damper physics smoothly */
+    if (dt > 0) {
+      var rX = stepSpring(rig.x, rig.vx, tx, 180, 18, dt);
+      var rY = stepSpring(rig.y, rig.vy, ty, 210, 17, dt);
+      var rSx = stepSpring(rig.sx, rig.vsx, tsx, 220, 18, dt);
+      var rSy = stepSpring(rig.sy, rig.vsy, tsy, 220, 18, dt);
+      var rRot = stepSpring(rig.rot, rig.vrot, trot, 180, 16, dt);
+      var rSk = stepSpring(rig.skew, rig.vskew, tskew, 180, 16, dt);
+      rig.x = rX[0]; rig.vx = rX[1];
+      rig.y = rY[0]; rig.vy = rY[1];
+      rig.sx = rSx[0]; rig.vsx = rSx[1];
+      rig.sy = rSy[0]; rig.vsy = rSy[1];
+      rig.rot = rRot[0]; rig.vrot = rRot[1];
+      rig.skew = rSk[0]; rig.vskew = rSk[1];
+    }
+
+    /* Damped organic headshake only right after a miss impulse */
+    var missShake = 0;
+    if (rig.reactKind === "miss" && reactAge >= 0 && reactAge < 0.55) {
+      missShake = Math.exp(-reactAge * 6.0) * Math.sin(reactAge * 26.0) * 3.2;
+    }
+
+    /* Smooth cross-fade pose selection (no hard PNG strobing) */
+    var targetPose = selectNaturalPose(st, t, phaseOffset, rig.reactKind, reactAge, rig.reactDur, cheerLift);
+    if (targetPose !== rig.curPose) {
+      rig.prevPose = rig.curPose;
+      rig.curPose = targetPose;
+      rig.fade = 0;
+    }
+    if (rig.fade < 1) {
+      rig.fade = Math.min(1, rig.fade + Math.max(dt, 1 / 60) / 0.22);
+    }
+    var smoothFade = rig.fade * rig.fade * (3 - 2 * rig.fade);
+
+    var curImg = getImgByPose(who, rig.curPose, o.imgs);
+    if (!curImg) return;
+    var prevImg = (smoothFade < 0.99 && rig.prevPose !== rig.curPose)
+      ? getImgByPose(who, rig.prevPose, o.imgs)
+      : null;
+
+    var w = size * (curImg.naturalWidth / Math.max(1, curImg.naturalHeight));
+    var h = size;
+    var footY = cy + size * 0.44;
+    var alt = Math.max(0, -rig.y);
+    var altNorm = Math.min(1, alt / 26.0);
+    var drawX = cx + rig.x + missShake;
+    var drawY = footY + rig.y;
+    var bodyCY = drawY - size * 0.46;
+
+    /* 1. Soft radial-gradient contact shadow beneath feet (zero hard ovals) */
+    if (o.showShadow !== false) {
+      ctx.save();
+      ctx.translate(drawX, footY + 2);
+      ctx.scale((1 - altNorm * 0.35), (1 - altNorm * 0.30));
+      var shR = w * 0.38;
+      ctx.scale(1, 0.28);
+      var shG = ctx.createRadialGradient(0, 0, shR * 0.1, 0, 0, shR);
+      shG.addColorStop(0, "rgba(16,6,28," + (0.28 - altNorm * 0.14).toFixed(2) + ")");
+      shG.addColorStop(0.6, "rgba(16,6,28," + (0.12 - altNorm * 0.06).toFixed(2) + ")");
+      shG.addColorStop(1, "rgba(16,6,28,0)");
+      ctx.fillStyle = shG;
+      ctx.beginPath();
+      ctx.arc(0, 0, shR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* 2. Restrained warm reaction / state halo behind sprite */
+    var reactActive = rig.reactKind && reactAge >= 0 && reactAge < rig.reactDur;
+    if (st === "cheer" || (reactActive && (rig.reactKind === "combo" || rig.reactKind === "cheer"))) {
+      var glowFade = st === "cheer" ? 0.24 : Math.sin((reactAge / rig.reactDur) * Math.PI) * 0.32;
+      ctx.save();
+      var gGrad = ctx.createRadialGradient(drawX, bodyCY, size * 0.12, drawX, bodyCY, size * 0.68);
+      gGrad.addColorStop(0, "rgba(255,228,118," + glowFade.toFixed(2) + ")");
+      gGrad.addColorStop(1, "rgba(255,228,118,0)");
+      ctx.fillStyle = gGrad;
+      ctx.beginPath();
+      ctx.arc(drawX, bodyCY, size * 0.68, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (st === "panic") {
+      var pGlow = 0.12 + 0.08 * Math.sin(t * 4.2);
+      ctx.save();
+      var pGrad = ctx.createRadialGradient(drawX, bodyCY, size * 0.15, drawX, bodyCY, size * 0.62);
+      pGrad.addColorStop(0, "rgba(255,96,72," + pGlow.toFixed(2) + ")");
+      pGrad.addColorStop(1, "rgba(255,96,72,0)");
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.arc(drawX, bodyCY, size * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* 3. Foot-anchored spring transform with smooth pose cross-fade */
+    ctx.save();
+    ctx.translate(drawX, drawY);
+    if (rig.skew) ctx.transform(1, 0, rig.skew, 1, 0, 0);
+    if (rig.rot) ctx.rotate(rig.rot);
+    ctx.scale(dir * rig.sx, rig.sy);
+    if (prevImg && smoothFade < 0.99) {
+      var pw = size * (prevImg.naturalWidth / Math.max(1, prevImg.naturalHeight));
+      ctx.globalAlpha = 1 - smoothFade * 0.55;
+      ctx.drawImage(prevImg, -pw * 0.5, -h * 0.94, pw, h);
+      ctx.globalAlpha = smoothFade;
+      ctx.drawImage(curImg, -w * 0.5, -h * 0.94, w, h);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.drawImage(curImg, -w * 0.5, -h * 0.94, w, h);
+    }
+    ctx.restore();
+
+    /* 4. Delicate, purposeful secondary VFX (never aggressive/noisy) */
+    if (reactActive) {
+      var ru = reactAge / rig.reactDur;
+      if (rig.reactKind === "hit" || rig.reactKind === "combo" || rig.reactKind === "cheer") {
+        var spCount = rig.reactKind === "hit" ? 3 : 5;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (var iS = 0; iS < spCount; iS++) {
+          var sxPos = drawX + Math.sin(iS * 2.1 + phaseOffset) * size * (0.28 + ru * 0.18);
+          var syPos = bodyCY - size * 0.14 - ru * (18 + iS * 6);
+          drawSparkle(ctx, sxPos, syPos, (4.2 - ru * 1.8), iS % 2 === 0 ? "#ffe680" : "#7cf2b4", (1 - ru) * 0.85);
+        }
+        ctx.restore();
+      } else if (rig.reactKind === "miss") {
+        drawSweatDrop(ctx, drawX + dir * size * 0.34, bodyCY - size * 0.22 + ru * 12, 0.72, (1 - ru) * 0.85);
+      }
+    }
+
+    if (st === "panic") {
+      var swCycle = ((t * 0.72 + phaseOffset * 0.4) % 1.0);
+      drawSweatDrop(
+        ctx,
+        drawX + dir * size * (0.34 + swCycle * 0.06),
+        bodyCY - size * 0.24 + swCycle * 15,
+        0.74,
+        Math.sin(swCycle * Math.PI) * 0.80
+      );
+      if (o.callout === true) {
+        drawCallout(
+          ctx,
+          drawX,
+          drawY - size * 1.04 + (o.calloutYOffset || 0),
+          lang === "en" ? "HELP!" : "SOCORRO!",
+          "#ff4d6d",
+          "#ffffff",
+          "#ffffff",
+          1.0
+        );
+      }
+    } else if (st === "cheer") {
+      ctx.save();
+      for (var c = 0; c < 5; c++) {
+        var cu2 = ((t * 0.65 + c * 0.20 + phaseOffset * 0.3) % 1.0);
+        var cxP = drawX + Math.cos(c * 1.25 + phaseOffset) * size * (0.30 + cu2 * 0.24);
+        var cyP = bodyCY - size * 0.22 - Math.sin(cu2 * Math.PI) * 14 + cu2 * 18;
+        ctx.save();
+        ctx.translate(cxP, cyP);
+        ctx.rotate(t * 2.5 + c);
+        ctx.fillStyle = CONFETTI_COLS[c % CONFETTI_COLS.length];
+        ctx.globalAlpha = Math.sin(cu2 * Math.PI) * 0.82;
+        ctx.fillRect(-3, -1.8, 6, 3.6);
+        ctx.restore();
+      }
+      ctx.globalCompositeOperation = "lighter";
+      for (var sp = 0; sp < 3; sp++) {
+        var su = ((t * 0.85 + sp * 0.33 + phaseOffset) % 1.0);
+        drawSparkle(
+          ctx,
+          drawX + Math.sin(sp * 2.4 + t * 1.4) * size * 0.42,
+          bodyCY - size * 0.08 - su * 22,
+          4.4 * Math.sin(su * Math.PI),
+          sp === 1 ? "#7cf2b4" : "#ffe680",
+          Math.sin(su * Math.PI) * 0.78
+        );
+      }
+      ctx.restore();
+      if (o.callout === true) {
+        drawCallout(
+          ctx,
+          drawX,
+          drawY - size * 1.04 + (o.calloutYOffset || 0),
+          lang === "en" ? "YES!" : "ISSO!",
+          "#ffbe0b",
+          "#ffffff",
+          "#4a1230",
+          1.0
+        );
+      }
+    } else if (st === "hurt") {
+      var haloY = drawY - size * 0.96;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (var d = 0; d < 2; d++) {
+        var ha = t * 2.6 + d * Math.PI + phaseOffset;
+        drawSparkle(ctx, drawX + Math.cos(ha) * (size * 0.22), haloY + Math.sin(ha) * 4, 4.2, "#ffe680", 0.72);
+      }
+      ctx.restore();
+    }
+  }
+
+  preload();
+
+  window.SWEETRY_MASCOT = {
+    VERSION: 3,
+    STATES: STATES,
+    POSE_KEYS: POSE_KEYS,
+    URLS: URLS,
+    preload: preload,
+    getImg: getImg,
+    getImgByPose: getImgByPose,
+    allReady: allReady,
+    triggerBurst: triggerBurst,
+    draw: draw
+  };
+})();
