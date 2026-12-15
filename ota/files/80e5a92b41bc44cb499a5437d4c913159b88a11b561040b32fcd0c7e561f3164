@@ -1,0 +1,1111 @@
+/* ============================================================================
+ * Sweetry — Core Shared Economy, Lives, Boosters, IAP & Rewarded Ad Bridge
+ * Exposes window.SWEETRY_ECO and initializes window.SWEETRY_MODES registry.
+ * ============================================================================ */
+(function () {
+  "use strict";
+
+  window.SWEETRY_MODES = window.SWEETRY_MODES || {};
+
+  if (window.SWEETRY_ECO) return;
+
+  var KEY_COINS = "cm3_coins";
+  var KEY_GEMS = "cm3_gems";
+  var KEY_INV = "cm3_inv";
+  var KEY_LIVES = "cm3_lives";
+  var KEY_INF_UNTIL = "cm3_inf_lives_until";
+  var KEY_PROG = "cm3_arcade_prog";
+  var KEY_DAILY = "cm3_arcade_daily";
+  var KEY_BAL_TS = "cm3_bal_ts";
+
+  var DEFAULT_COINS = 500;
+  var DEFAULT_GEMS = 50;
+  var LIFE_MAX = 5;
+  var LIFE_MS = 20 * 60 * 1000;
+  var DEFAULT_INV = {
+    hammer: 2,
+    cross: 1,
+    colorbomb: 1,
+    ufo: 1,
+    shuffle: 1,
+    moves5: 1,
+    pgstriped: 2,
+    pgcolor: 1
+  };
+
+  var MODE_IDS = ["lava_rescue", "pin_vault", "neon_boss", "candy_factory"];
+  var MODE_REWARDS = {
+    lava_rescue: 150,
+    pin_vault: 150,
+    neon_boss: 200,
+    candy_factory: 175
+  };
+
+  var _pendingReason = "";
+  var _hooked = false;
+  var _adPreviewTimer = 0;
+
+  function safeStorageGet(k) {
+    try {
+      return window.localStorage ? window.localStorage.getItem(k) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function safeStorageSet(k, v) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(k, String(v));
+    } catch (_) {}
+  }
+
+  function safeStorageRemove(k) {
+    try {
+      if (window.localStorage) window.localStorage.removeItem(k);
+    } catch (_) {}
+  }
+
+  function clampInt(val, min, max) {
+    var n = Math.floor(Number(val));
+    if (!isFinite(n)) n = 0;
+    if (min != null && n < min) n = min;
+    if (max != null && n > max) n = max;
+    return n;
+  }
+
+  function isPtLang() {
+    try {
+      if (window.DV_I18N && typeof window.DV_I18N.get === "function") {
+        return String(window.DV_I18N.get() || "").toLowerCase().indexOf("pt") === 0;
+      }
+      var ls = String(safeStorageGet("cm3_lang") || "").toLowerCase();
+      if (ls) return ls.indexOf("pt") === 0;
+    } catch (_) {}
+    var nav = String((typeof navigator !== "undefined" && navigator.language) || "pt").toLowerCase();
+    return nav.indexOf("pt") === 0;
+  }
+
+  function rawGetCoins() {
+    var v = safeStorageGet(KEY_COINS);
+    if (v == null || v === "") return DEFAULT_COINS;
+    var n = Number(v);
+    return isFinite(n) ? Math.max(0, Math.floor(n)) : DEFAULT_COINS;
+  }
+
+  function rawGetGems() {
+    var v = safeStorageGet(KEY_GEMS);
+    if (v == null || v === "") return DEFAULT_GEMS;
+    var n = Number(v);
+    return isFinite(n) ? Math.max(0, Math.floor(n)) : DEFAULT_GEMS;
+  }
+
+  function rawGetInv() {
+    try {
+      var raw = safeStorageGet(KEY_INV);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    var copy = {};
+    Object.keys(DEFAULT_INV).forEach(function (k) { copy[k] = DEFAULT_INV[k]; });
+    return copy;
+  }
+
+  function rawHasInfLives() {
+    if (typeof window.hasInfLives === "function") {
+      try { return !!window.hasInfLives(); } catch (_) {}
+    }
+    var until = Number(safeStorageGet(KEY_INF_UNTIL) || 0);
+    return isFinite(until) && until > Date.now();
+  }
+
+  function rawGetLivesObj() {
+    if (typeof window.lives === "function") {
+      try {
+        var res = window.lives();
+        if (res && typeof res.n === "number") return res;
+      } catch (_) {}
+    }
+    var s = null;
+    try {
+      var raw = safeStorageGet(KEY_LIVES);
+      if (raw) s = JSON.parse(raw);
+    } catch (_) {}
+    if (!s || typeof s.n !== "number") {
+      s = { n: LIFE_MAX, t: Date.now() };
+    }
+    if (s.n < LIFE_MAX) {
+      var g = Math.floor((Date.now() - (Number(s.t) || Date.now())) / LIFE_MS);
+      if (g > 0) {
+        s.n = Math.min(LIFE_MAX, s.n + g);
+        s.t = s.n >= LIFE_MAX ? Date.now() : (s.t + g * LIFE_MS);
+        safeStorageSet(KEY_LIVES, JSON.stringify(s));
+      }
+    }
+    return s;
+  }
+
+  function syncCoinPills(coins) {
+    var c = clampInt(coins == null ? rawGetCoins() : coins, 0);
+    var formatted = String(c);
+    try {
+      if (typeof window.dvLoc === "function") {
+        formatted = c.toLocaleString(window.dvLoc());
+      } else {
+        formatted = c.toLocaleString();
+      }
+    } catch (_) {}
+
+    if (typeof document === "undefined") return;
+    var nodes = document.querySelectorAll("[data-sweetry-coins], #dv-ah-coins-val, #dv-ap-coins-val");
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].textContent = formatted;
+    }
+  }
+
+  function syncResourcePills(coins, gems, livesCount, infLives) {
+    syncCoinPills(coins);
+    if (typeof document === "undefined") return;
+
+    var g = clampInt(gems == null ? rawGetGems() : gems, 0);
+    var gFmt = String(g);
+    try {
+      gFmt = typeof window.dvLoc === "function" ? g.toLocaleString(window.dvLoc()) : g.toLocaleString();
+    } catch (_) {}
+    var gNodes = document.querySelectorAll("[data-sweetry-gems], #dv-ah-gems-val, #dv-ap-gems-val");
+    for (var i = 0; i < gNodes.length; i++) {
+      gNodes[i].textContent = gFmt;
+    }
+
+    var inf = infLives == null ? rawHasInfLives() : !!infLives;
+    var lv = livesCount == null ? rawGetLivesObj().n : clampInt(livesCount, 0);
+    var lTxt = inf ? "∞" : (lv + "/" + LIFE_MAX);
+    var lNodes = document.querySelectorAll("[data-sweetry-lives], #dv-ah-lives-val, #dv-ap-lives-val");
+    for (var j = 0; j < lNodes.length; j++) {
+      lNodes[j].textContent = lTxt;
+    }
+  }
+
+  function emitEconomy(type, coins, delta, reason, extra) {
+    var curCoins = coins == null ? getCoins() : coins;
+    var curGems = getGems();
+    var inf = rawHasInfLives();
+    var curLives = rawGetLivesObj().n;
+    syncResourcePills(curCoins, curGems, curLives, inf);
+
+    if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
+    var detail = {
+      type: type || "coins",
+      coins: curCoins,
+      delta: delta || 0,
+      reason: reason || "update",
+      gems: curGems,
+      lives: curLives,
+      infLives: inf,
+      boosters: getBoosters(),
+      ts: Date.now()
+    };
+    if (extra && typeof extra === "object") {
+      Object.keys(extra).forEach(function (k) { detail[k] = extra[k]; });
+    }
+    try {
+      window.dispatchEvent(new CustomEvent("sweetry:economy", { detail: detail }));
+    } catch (_) {
+      try {
+        var ev = document.createEvent("CustomEvent");
+        ev.initCustomEvent("sweetry:economy", false, false, detail);
+        window.dispatchEvent(ev);
+      } catch (_e) {}
+    }
+  }
+
+  function installEconomyHooks() {
+    if (_hooked || typeof window === "undefined") return;
+    _hooked = true;
+
+    if (typeof window.setCoins === "function" && !window.setCoins.__sweetryWrapped) {
+      var origSetCoins = window.setCoins;
+      var wrappedSetCoins = function () {
+        var prev = rawGetCoins();
+        var res = origSetCoins.apply(this, arguments);
+        var next = rawGetCoins();
+        var reason = _pendingReason || "game";
+        emitEconomy("coins", next, next - prev, reason);
+        return res;
+      };
+      wrappedSetCoins.__sweetryWrapped = true;
+      window.setCoins = wrappedSetCoins;
+    }
+
+    if (typeof window.setGems === "function" && !window.setGems.__sweetryWrapped) {
+      var origSetGems = window.setGems;
+      var wrappedSetGems = function () {
+        var prev = rawGetGems();
+        var res = origSetGems.apply(this, arguments);
+        var next = rawGetGems();
+        emitEconomy("gems", rawGetCoins(), 0, _pendingReason || "gems", { gems: next, gemsDelta: next - prev });
+        return res;
+      };
+      wrappedSetGems.__sweetryWrapped = true;
+      window.setGems = wrappedSetGems;
+    }
+
+    if (typeof window.setInv === "function" && !window.setInv.__sweetryWrapped) {
+      var origSetInv = window.setInv;
+      var wrappedSetInv = function () {
+        var res = origSetInv.apply(this, arguments);
+        emitEconomy("boosters", rawGetCoins(), 0, "boosters");
+        return res;
+      };
+      wrappedSetInv.__sweetryWrapped = true;
+      window.setInv = wrappedSetInv;
+    }
+
+    if (typeof window.spendLife === "function" && !window.spendLife.__sweetryWrapped) {
+      var origSpendLife = window.spendLife;
+      var wrappedSpendLife = function () {
+        var res = origSpendLife.apply(this, arguments);
+        emitEconomy("lives", rawGetCoins(), 0, "spend_life");
+        return res;
+      };
+      wrappedSpendLife.__sweetryWrapped = true;
+      window.spendLife = wrappedSpendLife;
+    }
+
+    if (typeof window.addInfLives === "function" && !window.addInfLives.__sweetryWrapped) {
+      var origAddInf = window.addInfLives;
+      var wrappedAddInf = function () {
+        var res = origAddInf.apply(this, arguments);
+        emitEconomy("lives", rawGetCoins(), 0, "inf_lives");
+        return res;
+      };
+      wrappedAddInf.__sweetryWrapped = true;
+      window.addInfLives = wrappedAddInf;
+    }
+  }
+
+  installEconomyHooks();
+
+  /* ==========================================================================
+   * COINS, GEMS, LIVES & BOOSTERS API
+   * ========================================================================== */
+  function getCoins() {
+    installEconomyHooks();
+    if (typeof window.getCoins === "function") {
+      try {
+        return clampInt(window.getCoins(), 0);
+      } catch (_) {}
+    }
+    return rawGetCoins();
+  }
+
+  function setCoins(val, reason) {
+    installEconomyHooks();
+    var target = clampInt(val, 0);
+    var prev = getCoins();
+    _pendingReason = reason || "arcade";
+    try {
+      if (typeof window.setCoins === "function") {
+        window.setCoins(target);
+      } else {
+        safeStorageSet(KEY_COINS, String(target));
+        safeStorageSet(KEY_BAL_TS, String(Date.now()));
+        if (typeof window.renderRes === "function") {
+          try { window.renderRes(); } catch (_) {}
+        }
+        emitEconomy("coins", target, target - prev, _pendingReason);
+      }
+    } finally {
+      _pendingReason = "";
+    }
+    return getCoins();
+  }
+
+  function addCoins(delta, reason) {
+    var d = Math.floor(Number(delta) || 0);
+    return setCoins(getCoins() + d, reason || (d >= 0 ? "arcade_reward" : "arcade_spend"));
+  }
+
+  function spendCoins(amount, reason) {
+    var cost = clampInt(amount, 0);
+    if (cost <= 0) return true;
+    var cur = getCoins();
+    if (cur < cost) return false;
+    setCoins(cur - cost, reason || "arcade_spend");
+    return true;
+  }
+
+  function getGems() {
+    installEconomyHooks();
+    if (typeof window.getGems === "function") {
+      try {
+        return clampInt(window.getGems(), 0);
+      } catch (_) {}
+    }
+    return rawGetGems();
+  }
+
+  function setGems(val, reason) {
+    installEconomyHooks();
+    var target = clampInt(val, 0);
+    _pendingReason = reason || "gems";
+    try {
+      if (typeof window.setGems === "function") {
+        window.setGems(target);
+      } else {
+        safeStorageSet(KEY_GEMS, String(target));
+        safeStorageSet(KEY_BAL_TS, String(Date.now()));
+        if (typeof window.renderRes === "function") {
+          try { window.renderRes(); } catch (_) {}
+        }
+        emitEconomy("gems", getCoins(), 0, _pendingReason, { gems: target });
+      }
+    } finally {
+      _pendingReason = "";
+    }
+    return getGems();
+  }
+
+  function addGems(delta, reason) {
+    return setGems(getGems() + Math.floor(Number(delta) || 0), reason || "gems_reward");
+  }
+
+  function spendGems(amount, reason) {
+    installEconomyHooks();
+    var cost = clampInt(amount, 0);
+    if (cost <= 0) return true;
+    var cur = getGems();
+    if (cur < cost) return false;
+    setGems(cur - cost, reason || "gems_spend");
+    return true;
+  }
+
+  function hasInfLives() {
+    return rawHasInfLives();
+  }
+
+  function getLives() {
+    return clampInt(rawGetLivesObj().n, 0);
+  }
+
+  function spendLife() {
+    installEconomyHooks();
+    if (hasInfLives()) {
+      emitEconomy("lives", getCoins(), 0, "inf_life_play");
+      return true;
+    }
+    if (typeof window.spendLife === "function") {
+      var ok = !!window.spendLife();
+      if (typeof window.renderHearts === "function") {
+        try { window.renderHearts(); } catch (_) {}
+      }
+      return ok;
+    }
+    var s = rawGetLivesObj();
+    if (s.n <= 0) return false;
+    var full = s.n >= LIFE_MAX;
+    s.n -= 1;
+    if (full) s.t = Date.now();
+    safeStorageSet(KEY_LIVES, JSON.stringify(s));
+    emitEconomy("lives", getCoins(), 0, "spend_life");
+    return true;
+  }
+
+  function addLife(n) {
+    installEconomyHooks();
+    var inc = Math.max(1, Math.floor(Number(n) || 1));
+    var s = rawGetLivesObj();
+    var nextN = Math.min(LIFE_MAX, s.n + inc);
+    var nextObj = { n: nextN, t: nextN >= LIFE_MAX ? Date.now() : s.t };
+    safeStorageSet(KEY_LIVES, JSON.stringify(nextObj));
+    if (typeof window.renderHearts === "function") {
+      try { window.renderHearts(); } catch (_) {}
+    }
+    emitEconomy("lives", getCoins(), 0, "add_life");
+    return nextN;
+  }
+
+  function addInfLives(mins) {
+    installEconomyHooks();
+    var m = Math.max(1, Math.floor(Number(mins) || 10));
+    if (typeof window.addInfLives === "function") {
+      window.addInfLives(m);
+      return true;
+    }
+    var cur = Number(safeStorageGet(KEY_INF_UNTIL) || 0);
+    var base = Math.max(Date.now(), Math.min(Date.now() + 24 * 3600 * 1000, isFinite(cur) ? cur : 0));
+    safeStorageSet(KEY_INF_UNTIL, String(base + m * 60000));
+    safeStorageSet("cm3_inf_lives_refill", "1");
+    emitEconomy("lives", getCoins(), 0, "inf_lives");
+    return true;
+  }
+
+  function refillLivesWithGems(cost) {
+    var gemCost = cost == null ? 30 : clampInt(cost, 1);
+    if (hasInfLives() || getLives() >= LIFE_MAX) return true;
+    if (!spendGems(gemCost, "life_refill")) return false;
+    safeStorageSet(KEY_LIVES, JSON.stringify({ n: LIFE_MAX, t: Date.now() }));
+    if (typeof window.renderHearts === "function") {
+      try { window.renderHearts(); } catch (_) {}
+    }
+    emitEconomy("lives", getCoins(), 0, "life_refill");
+    return true;
+  }
+
+  function getBoosters() {
+    installEconomyHooks();
+    if (typeof window.getInv === "function") {
+      try {
+        return Object.assign({}, window.getInv());
+      } catch (_) {}
+    }
+    return rawGetInv();
+  }
+
+  function getBoosterCount(id) {
+    var inv = getBoosters();
+    return clampInt(inv[id], 0);
+  }
+
+  function addBooster(id, count) {
+    installEconomyHooks();
+    var n = Math.floor(Number(count) || 1);
+    if (!id || n === 0) return getBoosterCount(id);
+    if (typeof window.addInv === "function") {
+      window.addInv(id, n);
+    } else {
+      var inv = rawGetInv();
+      inv[id] = clampInt((inv[id] || 0) + n, 0);
+      safeStorageSet(KEY_INV, JSON.stringify(inv));
+      safeStorageSet(KEY_BAL_TS, String(Date.now()));
+      emitEconomy("boosters", getCoins(), 0, "booster_add");
+    }
+    return getBoosterCount(id);
+  }
+
+  function useBooster(id) {
+    installEconomyHooks();
+    if (!id) return false;
+    if (typeof window.useInv === "function") {
+      return !!window.useInv(id);
+    }
+    var inv = rawGetInv();
+    if ((inv[id] || 0) <= 0) return false;
+    inv[id]--;
+    safeStorageSet(KEY_INV, JSON.stringify(inv));
+    safeStorageSet(KEY_BAL_TS, String(Date.now()));
+    emitEconomy("boosters", getCoins(), 0, "booster_use");
+    return true;
+  }
+
+  /* ==========================================================================
+   * IAP & REWARDED AD BRIDGE (Native Google Play / AdMob + Web Preview)
+   * ========================================================================== */
+  function isNativeApp() {
+    return !!window.DV_NATIVE;
+  }
+
+  function getIapCatalog() {
+    var iap = window.DV_IAP;
+    var pt = isPtLang();
+    var gemPacks;
+    if (iap && typeof iap.getGemPackCatalog === "function") {
+      gemPacks = iap.getGemPackCatalog();
+    } else {
+      gemPacks = [
+        { key: "GEMS_100", name: pt ? "Punhado de Gemas" : "Gem Handful", gems: 100, tag: "", price: pt ? "R$ 4,90" : "$ 0.99", canPurchase: false, state: "web" },
+        { key: "GEMS_300", name: pt ? "Bolsa de Gemas" : "Gem Pouch", gems: 300, tag: "POPULAR", price: pt ? "R$ 11,90" : "$ 2.49", canPurchase: false, state: "web" },
+        { key: "GEMS_1000", name: pt ? "Baú de Gemas" : "Gem Chest", gems: 1000, tag: pt ? "-50% MELHOR VALOR" : "-50% BEST VALUE", price: pt ? "R$ 29,90" : "$ 4.99", canPurchase: false, state: "web" }
+      ];
+    }
+    var miniPrice = (iap && typeof iap.priceOf === "function" && iap.priceOf("MINI_COMBO_LIVES")) || (pt ? "R$ 4,90" : "$ 0.99");
+    var passPrice = (iap && typeof iap.priceOf === "function" && iap.priceOf("PASS_PREMIUM")) || (pt ? "R$ 24,90" : "$ 4.99");
+    return {
+      isNative: isNativeApp() || !!(iap && iap.state === "ready"),
+      gemPacks: gemPacks,
+      miniCombo: {
+        key: "MINI_COMBO_LIVES",
+        name: pt ? "Mini-Combo Vidas Infinitas" : "Infinite Lives Mini-Combo",
+        desc: pt ? "10 min ❤️∞ + 5 min Arco-Íris" : "10m ❤️∞ + 5m Rainbow",
+        price: miniPrice
+      },
+      passPremium: {
+        key: "PASS_PREMIUM",
+        name: pt ? "Passe Real Premium" : "Royal Pass Premium",
+        price: passPrice
+      }
+    };
+  }
+
+  function buyIapPack(skuKey, onSuccess) {
+    var iap = window.DV_IAP;
+    var nativeReady = isNativeApp() || !!(iap && iap.state === "ready");
+    if (nativeReady && iap && typeof iap.buy === "function") {
+      if (typeof onSuccess === "function") {
+        var prevG = getGems();
+        var prevInf = hasInfLives();
+        var unsub = onChange(function () {
+          if (getGems() > prevG || (skuKey === "MINI_COMBO_LIVES" && hasInfLives() && !prevInf)) {
+            unsub();
+            try { onSuccess(); } catch (_) {}
+          }
+        });
+        setTimeout(unsub, 90000);
+      }
+      iap.buy(skuKey);
+      return { mode: "native", started: true, skuKey: skuKey };
+    }
+    return { mode: "preview", started: false, skuKey: skuKey };
+  }
+
+  function grantPreviewIapPack(skuKey) {
+    if (isNativeApp()) return false;
+    if (skuKey === "GEMS_100") addGems(100, "preview_iap");
+    else if (skuKey === "GEMS_300") addGems(300, "preview_iap");
+    else if (skuKey === "GEMS_1000") addGems(1000, "preview_iap");
+    else if (skuKey === "MINI_COMBO_LIVES") {
+      addInfLives(10);
+      addBooster("pgcolor", 1);
+    } else if (skuKey === "PASS_PREMIUM") {
+      addGems(100, "preview_iap");
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  function canWatchAd(point) {
+    if (isNativeApp()) {
+      return !!(window.DV_ADS && typeof window.DV_ADS.canShow === "function" && window.DV_ADS.canShow(point));
+    }
+    return ["arcade_revive", "arcade_double", "arcade_boost", "life", "oom", "chest", "daily"].indexOf(point) >= 0;
+  }
+
+  function setModalPauseFlag(paused) {
+    try {
+      window.dispatchEvent(new CustomEvent("sweetry:modal-pause", { detail: { paused: !!paused, source: "adpreview" } }));
+    } catch (_) {}
+  }
+
+  function closeAdPreviewOverlay() {
+    if (_adPreviewTimer) {
+      clearInterval(_adPreviewTimer);
+      _adPreviewTimer = 0;
+    }
+    var el = document.getElementById("ov-arcade-adpreview");
+    if (el) el.classList.remove("show");
+    setModalPauseFlag(false);
+  }
+
+  function ensureAdPreviewDOM() {
+    if (typeof document === "undefined" || document.getElementById("ov-arcade-adpreview")) return;
+    var st = document.createElement("style");
+    st.id = "dv-eco-adpreview-style";
+    st.textContent = [
+      "#ov-arcade-adpreview{position:fixed;inset:0;z-index:260;display:none;align-items:center;justify-content:center;",
+      "padding:16px;background:rgba(8,2,20,.88);backdrop-filter:blur(10px)}",
+      "#ov-arcade-adpreview.show{display:flex}",
+      ".dv-adp-card{width:min(360px,92vw);border-radius:26px;padding:18px 18px 20px;text-align:center;",
+      "background:linear-gradient(180deg,#fff9fc 0%,#ffe5f0 100%);border:3px solid #f5be41;",
+      "box-shadow:0 22px 56px rgba(0,0,0,.78),inset 0 2px 0 #fff;color:#4a1030;position:relative}",
+      ".dv-adp-x{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:2px solid #fff;",
+      "background:linear-gradient(180deg,#ff5e84,#c91042);color:#fff;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 3px 0 #6b0420}",
+      ".dv-adp-tv{width:76px;height:76px;object-fit:contain;margin:4px auto 8px;display:block;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}",
+      ".dv-adp-card h3{margin:0 0 6px;font-family:'Lilita One',Arial,sans-serif;font-size:19px;color:#8e0f4b}",
+      ".dv-adp-lbl{margin:0 0 14px;font-size:13px;font-weight:800;color:#6c284b}",
+      ".dv-adp-ring{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;",
+      "background:linear-gradient(180deg,#3d186e,#190736);border:4px solid #ffd54f;color:#ffe678;",
+      "font-family:'Lilita One',Arial,sans-serif;font-size:26px;box-shadow:0 4px 0 #0a0317}",
+      ".dv-adp-note{font-size:11px;font-weight:800;color:#8c4a6b;margin:0}"
+    ].join("\n");
+    document.head.appendChild(st);
+
+    var ov = document.createElement("div");
+    ov.id = "ov-arcade-adpreview";
+    ov.innerHTML = [
+      '<div class="dv-adp-card" role="dialog" aria-modal="true">',
+      '  <button type="button" class="dv-adp-x" id="dv-adp-cancel" aria-label="Close">✕</button>',
+      '  <img class="dv-adp-tv" src="assets/arcade/ic_ad_tv_aaa.png?v=mp5" alt="">',
+      '  <h3 id="dv-adp-title"></h3>',
+      '  <p class="dv-adp-lbl" id="dv-adp-lbl"></p>',
+      '  <div class="dv-adp-ring" id="dv-adp-cd">3</div>',
+      '  <p class="dv-adp-note" id="dv-adp-note"></p>',
+      "</div>"
+    ].join("");
+    document.body.appendChild(ov);
+    document.getElementById("dv-adp-cancel").onclick = closeAdPreviewOverlay;
+  }
+
+  function showRewardedAd(point, label, onReward) {
+    if (isNativeApp()) {
+      if (window.DV_ADS && typeof window.DV_ADS.show === "function") {
+        return !!window.DV_ADS.show(point, onReward);
+      }
+      return false;
+    }
+
+    ensureAdPreviewDOM();
+    closeAdPreviewOverlay();
+    var pt = isPtLang();
+    var titleEl = document.getElementById("dv-adp-title");
+    var lblEl = document.getElementById("dv-adp-lbl");
+    var cdEl = document.getElementById("dv-adp-cd");
+    var noteEl = document.getElementById("dv-adp-note");
+    if (titleEl) titleEl.textContent = pt ? "Prévia de Anúncio Premiado (AdMob Android)" : "Rewarded Ad Preview (AdMob Android)";
+    if (lblEl) lblEl.textContent = label || (pt ? "Recompensa especial!" : "Special reward!");
+    if (noteEl) noteEl.textContent = pt ? "Toque em ✕ para cancelar (sem recompensa)" : "Tap ✕ to cancel (no reward)";
+
+    var secs = 3;
+    if (cdEl) cdEl.textContent = String(secs);
+    var ov = document.getElementById("ov-arcade-adpreview");
+    if (ov) ov.classList.add("show");
+    setModalPauseFlag(true);
+
+    _adPreviewTimer = setInterval(function () {
+      secs -= 1;
+      if (secs > 0) {
+        if (cdEl) cdEl.textContent = String(secs);
+      } else {
+        if (cdEl) cdEl.textContent = "✓";
+        closeAdPreviewOverlay();
+        if (typeof onReward === "function") {
+          try { onReward(); } catch (_) {}
+        }
+      }
+    }, 1000);
+    return true;
+  }
+
+  /* ==========================================================================
+   * PERSISTENT CROSS-MODE PROGRESSION (localStorage['cm3_arcade_prog'])
+   * ========================================================================== */
+  function freshStageEntry() {
+    return {
+      completed: false,
+      stars: 0,
+      bestScore: 0,
+      bestCombo: 0,
+      wins: 0,
+      plays: 0
+    };
+  }
+
+  function freshModeEntry() {
+    return {
+      stages: {
+        "1": freshStageEntry(),
+        "2": freshStageEntry(),
+        "3": freshStageEntry()
+      },
+      totalWins: 0,
+      totalCoins: 0
+    };
+  }
+
+  function freshProgression() {
+    var modes = {};
+    MODE_IDS.forEach(function (id) { modes[id] = freshModeEntry(); });
+    return {
+      version: 1,
+      totalBonusCoins: 0,
+      totalWins: 0,
+      lastPlayedMode: null,
+      lastPlayedAt: 0,
+      modes: modes
+    };
+  }
+
+  function normalizeProgression(raw) {
+    var base = freshProgression();
+    if (!raw || typeof raw !== "object") return base;
+
+    base.totalBonusCoins = clampInt(raw.totalBonusCoins, 0);
+    base.totalWins = clampInt(raw.totalWins, 0);
+    base.lastPlayedMode = typeof raw.lastPlayedMode === "string" ? raw.lastPlayedMode : null;
+    base.lastPlayedAt = clampInt(raw.lastPlayedAt, 0);
+
+    var rawModes = (raw.modes && typeof raw.modes === "object") ? raw.modes : {};
+    var allKeys = MODE_IDS.slice();
+    Object.keys(rawModes).forEach(function (k) {
+      if (allKeys.indexOf(k) < 0) allKeys.push(k);
+    });
+
+    allKeys.forEach(function (mid) {
+      var rm = rawModes[mid];
+      var m = freshModeEntry();
+      if (rm && typeof rm === "object") {
+        m.totalWins = clampInt(rm.totalWins, 0);
+        m.totalCoins = clampInt(rm.totalCoins, 0);
+        var rs = (rm.stages && typeof rm.stages === "object") ? rm.stages : {};
+        ["1", "2", "3"].forEach(function (sk) {
+          var s = rs[sk];
+          if (s && typeof s === "object") {
+            m.stages[sk] = {
+              completed: !!s.completed,
+              stars: clampInt(s.stars, 0, 3),
+              bestScore: clampInt(s.bestScore, 0),
+              bestCombo: clampInt(s.bestCombo, 0),
+              wins: clampInt(s.wins, 0),
+              plays: clampInt(s.plays, 0)
+            };
+          }
+        });
+      }
+      base.modes[mid] = m;
+    });
+
+    return base;
+  }
+
+  function getProgression() {
+    try {
+      var raw = safeStorageGet(KEY_PROG);
+      if (raw) return normalizeProgression(JSON.parse(raw));
+    } catch (_) {}
+    return freshProgression();
+  }
+
+  function saveProgression(prog) {
+    var norm = normalizeProgression(prog);
+    safeStorageSet(KEY_PROG, JSON.stringify(norm));
+    return norm;
+  }
+
+  function getStageProgress(modeId, stage) {
+    var prog = getProgression();
+    var m = prog.modes[modeId] || freshModeEntry();
+    var sk = String(clampInt(stage || 1, 1, 3));
+    return Object.assign({}, m.stages[sk] || freshStageEntry());
+  }
+
+  function getModeProgress(modeId) {
+    var prog = getProgression();
+    var m = prog.modes[modeId] || freshModeEntry();
+    var totalStars = 0;
+    var completedCount = 0;
+    var bestScore = 0;
+    var bestCombo = 0;
+    ["1", "2", "3"].forEach(function (sk) {
+      var st = m.stages[sk];
+      totalStars += st.stars;
+      if (st.completed) completedCount++;
+      if (st.bestScore > bestScore) bestScore = st.bestScore;
+      if (st.bestCombo > bestCombo) bestCombo = st.bestCombo;
+    });
+    return {
+      modeId: modeId,
+      stages: m.stages,
+      totalStars: totalStars,
+      maxStars: 9,
+      completedCount: completedCount,
+      bestScore: bestScore,
+      bestCombo: bestCombo,
+      totalWins: m.totalWins,
+      totalCoins: m.totalCoins
+    };
+  }
+
+  function recordStageAttempt(modeId, stage) {
+    if (!modeId) return getProgression();
+    var prog = getProgression();
+    if (!prog.modes[modeId]) prog.modes[modeId] = freshModeEntry();
+    var sk = String(clampInt(stage || 1, 1, 3));
+    var st = prog.modes[modeId].stages[sk];
+    st.plays += 1;
+    prog.lastPlayedMode = modeId;
+    prog.lastPlayedAt = Date.now();
+    return saveProgression(prog);
+  }
+
+  function recordStageResult(modeId, stage, result) {
+    if (!modeId) return getProgression();
+    var res = result || {};
+    var prog = getProgression();
+    if (!prog.modes[modeId]) prog.modes[modeId] = freshModeEntry();
+    var m = prog.modes[modeId];
+    var sk = String(clampInt(stage || 1, 1, 3));
+    var st = m.stages[sk];
+
+    var won = !!res.won;
+    var stars = won ? clampInt(res.stars != null ? res.stars : 3, 1, 3) : 0;
+    var score = clampInt(res.score, 0);
+    var combo = clampInt(res.combo, 0);
+    var coinsAwarded = won ? clampInt(res.coinsAwarded, 0) : 0;
+
+    if (res.incrementPlay) st.plays += 1;
+    if (score > st.bestScore) st.bestScore = score;
+    if (combo > st.bestCombo) st.bestCombo = combo;
+
+    if (won) {
+      st.completed = true;
+      if (stars > st.stars) st.stars = stars;
+      st.wins += 1;
+      m.totalWins += 1;
+      m.totalCoins += coinsAwarded;
+      prog.totalWins += 1;
+      prog.totalBonusCoins += coinsAwarded;
+    }
+    prog.lastPlayedMode = modeId;
+    prog.lastPlayedAt = Date.now();
+
+    var saved = saveProgression(prog);
+    emitEconomy("progression", getCoins(), 0, won ? "stage_win" : "stage_lose", {
+      modeId: modeId,
+      stage: Number(sk),
+      won: won,
+      stars: stars,
+      score: score,
+      combo: combo,
+      coinsAwarded: coinsAwarded,
+      progression: saved
+    });
+    return saved;
+  }
+
+  function resetProgression() {
+    safeStorageRemove(KEY_PROG);
+    var fresh = freshProgression();
+    emitEconomy("progression", getCoins(), 0, "progression_reset", { progression: fresh });
+    return fresh;
+  }
+
+  /* ==========================================================================
+   * 7-DAY ROYAL DAILY VAULT STREAK (localStorage['cm3_arcade_daily'])
+   * ========================================================================== */
+  var DAILY_VAULT_REWARDS = [
+    { day: 1, coins: 100, gems: 0, booster: null, qty: 0, infMin: 0 },
+    { day: 2, coins: 150, gems: 0, booster: "hammer", qty: 1, infMin: 0 },
+    { day: 3, coins: 200, gems: 5, booster: null, qty: 0, infMin: 0 },
+    { day: 4, coins: 250, gems: 0, booster: "ufo", qty: 1, infMin: 0 },
+    { day: 5, coins: 350, gems: 10, booster: null, qty: 0, infMin: 0 },
+    { day: 6, coins: 500, gems: 0, booster: "colorbomb", qty: 1, infMin: 0 },
+    { day: 7, coins: 1000, gems: 25, booster: null, qty: 0, infMin: 10 }
+  ];
+
+  function pad2(n) {
+    return n < 10 ? "0" + n : String(n);
+  }
+
+  function localDayKey(dateObj) {
+    var d = dateObj || new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+
+  function yesterdayDayKey() {
+    var now = new Date();
+    return localDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  }
+
+  function readDailyVaultRaw() {
+    try {
+      var raw = safeStorageGet(KEY_DAILY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          return {
+            lastDayKey: typeof parsed.lastDayKey === "string" ? parsed.lastDayKey : "",
+            streak: clampInt(parsed.streak, 0, 7),
+            totalClaims: clampInt(parsed.totalClaims, 0)
+          };
+        }
+      }
+    } catch (_) {}
+    return { lastDayKey: "", streak: 0, totalClaims: 0 };
+  }
+
+  function getDailyVaultStatus() {
+    var raw = readDailyVaultRaw();
+    var today = localDayKey();
+    var yest = yesterdayDayKey();
+    var canClaim = raw.lastDayKey !== today;
+
+    var streakDay;
+    var nextStreakDay;
+    if (!canClaim) {
+      streakDay = Math.max(1, Math.min(7, raw.streak || 1));
+      nextStreakDay = (streakDay % 7) + 1;
+    } else if (raw.lastDayKey === yest && raw.streak > 0) {
+      var activeStreak = raw.streak >= 7 ? 0 : raw.streak;
+      nextStreakDay = activeStreak + 1;
+      streakDay = nextStreakDay;
+    } else {
+      nextStreakDay = 1;
+      streakDay = 1;
+    }
+
+    var rewards = DAILY_VAULT_REWARDS.map(function (r) { return Object.assign({}, r); });
+    var todayReward = Object.assign({}, DAILY_VAULT_REWARDS[streakDay - 1]);
+    return {
+      canClaim: canClaim,
+      streakDay: streakDay,
+      nextStreakDay: nextStreakDay,
+      totalClaims: raw.totalClaims,
+      rewards: rewards,
+      todayReward: todayReward,
+      lastDayKey: raw.lastDayKey
+    };
+  }
+
+  function claimDailyVaultBonus() {
+    var status = getDailyVaultStatus();
+    if (!status.canClaim) return null;
+
+    var raw = readDailyVaultRaw();
+    var newDay = status.nextStreakDay;
+    var today = localDayKey();
+    var reward = Object.assign({}, DAILY_VAULT_REWARDS[newDay - 1]);
+
+    safeStorageSet(KEY_DAILY, JSON.stringify({
+      lastDayKey: today,
+      streak: newDay,
+      totalClaims: raw.totalClaims + 1
+    }));
+
+    if (reward.coins > 0) addCoins(reward.coins, "daily_vault_d" + newDay);
+    if (reward.gems > 0) addGems(reward.gems, "daily_vault_d" + newDay);
+    if (reward.booster) addBooster(reward.booster, reward.qty || 1);
+    if (reward.infMin > 0) addInfLives(reward.infMin);
+
+    emitEconomy("daily_vault", getCoins(), reward.coins || 0, "daily_vault_d" + newDay, {
+      dailyDay: newDay,
+      reward: reward
+    });
+
+    return Object.assign({}, reward, {
+      streakDay: newDay,
+      totalClaims: raw.totalClaims + 1
+    });
+  }
+
+  /* ==========================================================================
+   * INTERLEAVED BONUS RETENTION HOOK
+   * ========================================================================== */
+  function shouldOfferBonusMode(levelNum) {
+    var lv = Math.floor(Number(levelNum));
+    if (!isFinite(lv) || lv < 3 || lv % 3 !== 0) return null;
+    var slot = ((lv / 3 - 1) % MODE_IDS.length + MODE_IDS.length) % MODE_IDS.length;
+    return MODE_IDS[slot];
+  }
+
+  function getBonusOfferDetails(levelNum) {
+    var modeId = shouldOfferBonusMode(levelNum);
+    if (!modeId) return null;
+    var mp = getModeProgress(modeId);
+    var nextStage = 1;
+    if (mp.stages["1"].completed && !mp.stages["2"].completed) nextStage = 2;
+    else if (mp.stages["2"].completed && !mp.stages["3"].completed) nextStage = 3;
+    else if (mp.stages["3"].completed) nextStage = (((Math.floor(levelNum / 3) - 1) % 3) + 1);
+    return {
+      level: Math.floor(Number(levelNum)),
+      modeId: modeId,
+      stage: nextStage,
+      rewardCoins: MODE_REWARDS[modeId] || 150
+    };
+  }
+
+  /* ==========================================================================
+   * RESPONSIVE MOBILE VIEWPORT HELPER & QA SNAPSHOT
+   * ========================================================================== */
+  function getViewportMetrics() {
+    var w = (typeof window !== "undefined" && window.innerWidth) || 390;
+    var h = (typeof window !== "undefined" && window.innerHeight) || 844;
+    var rawDpr = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
+    var cappedDpr = Math.min(2, Math.max(1, rawDpr));
+    var scale = Math.min(w / 540, h / 960);
+    return {
+      width: w,
+      height: h,
+      dpr: rawDpr,
+      cappedDpr: cappedDpr,
+      isMobile: w <= 600,
+      aspect: Number((w / Math.max(1, h)).toFixed(4)),
+      logicalW: 540,
+      logicalH: 960,
+      fitScale: Number(scale.toFixed(4)),
+      displayW: Math.round(540 * scale),
+      displayH: Math.round(960 * scale)
+    };
+  }
+
+  function fitCanvas(canvas, logicalW, logicalH, maxDpr) {
+    if (!canvas) return 1;
+    var lw = logicalW || 540;
+    var lh = logicalH || 960;
+    var dpr = Math.min(maxDpr || 2, Math.max(1, (typeof window !== "undefined" && window.devicePixelRatio) || 1.5));
+    var targetW = Math.round(lw * dpr);
+    var targetH = Math.round(lh * dpr);
+    if (canvas.width !== targetW) canvas.width = targetW;
+    if (canvas.height !== targetH) canvas.height = targetH;
+    return dpr;
+  }
+
+  function onChange(cb) {
+    if (typeof cb !== "function" || typeof window === "undefined") return function () {};
+    var handler = function (e) { cb(e.detail, e); };
+    window.addEventListener("sweetry:economy", handler);
+    return function () { window.removeEventListener("sweetry:economy", handler); };
+  }
+
+  function getSnapshot() {
+    return {
+      coins: getCoins(),
+      gems: getGems(),
+      lives: getLives(),
+      infLives: hasInfLives(),
+      boosters: getBoosters(),
+      progression: getProgression(),
+      dailyVault: getDailyVaultStatus(),
+      registeredModes: Object.keys(window.SWEETRY_MODES || {}),
+      viewport: getViewportMetrics(),
+      isNative: isNativeApp(),
+      ts: Date.now()
+    };
+  }
+
+  window.SWEETRY_ECO = {
+    getCoins: getCoins,
+    setCoins: setCoins,
+    addCoins: addCoins,
+    spendCoins: spendCoins,
+    getGems: getGems,
+    setGems: setGems,
+    addGems: addGems,
+    spendGems: spendGems,
+    getLives: getLives,
+    hasInfLives: hasInfLives,
+    spendLife: spendLife,
+    addLife: addLife,
+    addInfLives: addInfLives,
+    refillLivesWithGems: refillLivesWithGems,
+    getBoosters: getBoosters,
+    getInv: getBoosters,
+    getBoosterCount: getBoosterCount,
+    addBooster: addBooster,
+    useBooster: useBooster,
+    getIapCatalog: getIapCatalog,
+    buyIapPack: buyIapPack,
+    grantPreviewIapPack: grantPreviewIapPack,
+    canWatchAd: canWatchAd,
+    showRewardedAd: showRewardedAd,
+    closeAdPreview: closeAdPreviewOverlay,
+    getProgression: getProgression,
+    getModeProgress: getModeProgress,
+    getStageProgress: getStageProgress,
+    recordStageAttempt: recordStageAttempt,
+    recordStageResult: recordStageResult,
+    resetProgression: resetProgression,
+    getDailyVaultStatus: getDailyVaultStatus,
+    claimDailyVaultBonus: claimDailyVaultBonus,
+    shouldOfferBonusMode: shouldOfferBonusMode,
+    getBonusOfferDetails: getBonusOfferDetails,
+    getViewportMetrics: getViewportMetrics,
+    fitCanvas: fitCanvas,
+    syncCoinPills: syncCoinPills,
+    syncResourcePills: syncResourcePills,
+    onChange: onChange,
+    getSnapshot: getSnapshot
+  };
+})();
