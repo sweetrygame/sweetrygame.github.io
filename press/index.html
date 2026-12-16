@@ -203,7 +203,7 @@
   .btn-dl:hover{transform:translateY(-1px)}
 
   /* Screenshots */
-  .shots{display:grid; grid-template-columns:repeat(5,1fr); gap:14px}
+  .shots{display:grid; grid-template-columns:repeat(4,1fr); gap:14px}
   .shot-card{
     background:rgba(255,255,255,.1); padding:8px; border-radius:20px; border:2px solid rgba(255,224,102,.32);
     display:flex; flex-direction:column; gap:8px; box-shadow:var(--shadow);
@@ -320,12 +320,12 @@
     </div>
     <div class="vid-wrap">
       <div class="vid-box">
-        <iframe id="yt-trailer" src="https://www.youtube.com/embed/JkqWFsBameE?rel=0" title="Sweetry Official Gameplay Trailer" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <iframe id="yt-trailer" src="https://www.youtube.com/embed/4LE8pzdF99Y?rel=0" title="Sweetry Official Gameplay Trailer" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>
     </div>
     <div class="vid-links">
-      <a class="btn-sec" href="https://youtu.be/JkqWFsBameE" target="_blank" rel="noopener">▶ Trailer EN (60 FPS)</a>
-      <a class="btn-sec" href="https://youtu.be/Vss4qU7hqxM" target="_blank" rel="noopener">▶ Trailer PT-BR (60 FPS)</a>
+      <a class="btn-sec" href="https://youtu.be/4LE8pzdF99Y" target="_blank" rel="noopener">▶ Trailer EN (60 FPS)</a>
+      <a class="btn-sec" href="https://youtu.be/z556tNWV_kg" target="_blank" rel="noopener">▶ Trailer PT-BR (60 FPS)</a>
       <a class="btn-sec" href="https://www.youtube.com/@sweetrygame/shorts" target="_blank" rel="noopener">📱 YouTube Shorts @sweetrygame</a>
     </div>
   </section>
@@ -391,10 +391,6 @@
         <img data-shot="shot-village" src="../media/shot-village-en.webp" alt="Sweetry Village" loading="lazy">
         <a class="btn-dl" data-dl="shot-village" href="../media/shot-village-en.webp" download="Sweetry_Village.webp" data-i="dl_short">⬇ Save</a>
       </div>
-      <div class="shot-card">
-        <img data-shot="shot-shop" src="../media/shot-shop-en.webp" alt="Sweetry Sweet Shop" loading="lazy">
-        <a class="btn-dl" data-dl="shot-shop" href="../media/shot-shop-en.webp" download="Sweetry_Sweet_Shop.webp" data-i="dl_short">⬇ Save</a>
-      </div>
     </div>
   </section>
 
@@ -416,7 +412,7 @@
       <div class="copy-card">
         <div>
           <h4 data-i="c2_t">Full Review / Video Overview</h4>
-          <pre class="copy-pre" id="pitch-full">Meet Sweetry: The Sweet Kingdom! Explore 8 vibrant worlds with Pandi and Mel across 130 handcrafted levels and 4 special arcade modes (Lava Rescue, Pin Vault, Neon Jelly King &amp; the new Candy Factory Escape) running at up to 120Hz with studio AAA Foley audio. Enjoy explosive chain combos (Striped Treats, Wrapped Bombs, Rainbow Choco Orbs, Flying Fish, and Sweet UFOs), 7-day Royal Vault daily chests, album cards, and Google Cloud Save.
+          <pre class="copy-pre" id="pitch-full">Meet Sweetry: The Sweet Kingdom! Explore 8 vibrant worlds with Pandi and Mel across 130 handcrafted levels and special arcade modes (Lava Rescue, Neon Jelly King &amp; the new Candy Factory Escape) running at up to 120Hz with studio AAA Foley audio. Enjoy explosive chain combos (Striped Treats, Wrapped Treats, Rainbow Orbs, Flying Fish, and Sweet UFOs), village customization, album cards, and Google Cloud Save.
 
 Play Now on Google Play: https://sweetrygame.github.io/?go=play&amp;src=creator
 Official Site: https://sweetrygame.github.io/</pre>
@@ -467,7 +463,7 @@ var I18N = {
     c1_t:'Short Hook (Video Description)', c2_t:'Full Review / Video Overview', cp_btn:'📋 Copy Text',
     lk_home:'Home', lk_priv:'Privacy Policy', lk_terms:'Terms of Use', copied:'✅ Copied to clipboard!',
     pitch_short:'Sweetry: The Sweet Kingdom — 130 handcrafted puzzle levels, 4 special arcade modes (including Candy Factory Escape), 120Hz silky-smooth combos & studio Foley audio! Play Now on Android: https://sweetrygame.github.io/?go=play&src=creator',
-    pitch_full:'Meet Sweetry: The Sweet Kingdom! Explore 8 vibrant worlds with Pandi and Mel across 130 handcrafted levels and 4 special arcade modes (Lava Rescue, Pin Vault, Neon Jelly King & the new Candy Factory Escape) running at up to 120Hz with studio AAA Foley audio. Enjoy explosive chain combos (Striped Treats, Wrapped Bombs, Rainbow Choco Orbs, Flying Fish, and Sweet UFOs), 7-day Royal Vault daily chests, album cards, and Google Cloud Save.\n\nPlay Now on Google Play: https://sweetrygame.github.io/?go=play&src=creator\nOfficial Site: https://sweetrygame.github.io/'
+    pitch_full:'Meet Sweetry: The Sweet Kingdom! Explore 8 vibrant worlds with Pandi and Mel across 130 handcrafted levels and special arcade modes (Lava Rescue, Neon Jelly King & the new Candy Factory Escape) running at up to 120Hz with studio AAA Foley audio. Enjoy explosive chain combos (Striped Treats, Wrapped Treats, Rainbow Orbs, Flying Fish, and Sweet UFOs), village customization, album cards, and Google Cloud Save.\n\nPlay Now on Google Play: https://sweetrygame.github.io/?go=play&src=creator\nOfficial Site: https://sweetrygame.github.io/'
   },
   pt: {
     nav_home:'← Voltar ao Site', nav_dl:'Jogue Agora',
@@ -493,7 +489,7 @@ var I18N = {
     c1_t:'Chamada Curta (Descrição de Vídeo)', c2_t:'Texto Completo (Review / Canal)', cp_btn:'📋 Copiar Texto',
     lk_home:'Início', lk_priv:'Política de Privacidade', lk_terms:'Termos de Uso', copied:'✅ Copiado para a área de transferência!',
     pitch_short:'Sweetry: O Reino dos Doces — 130 fases artesanais, 4 modos especiais (incluindo Fuga da Fábrica de Doces), motor fluido em 120Hz e áudio de estúdio AAA! Jogue Agora no Android: https://sweetrygame.github.io/?go=play&src=creator',
-    pitch_full:'Conheça Sweetry: O Reino dos Doces! Explore 8 mundos vibrantes com Pandi e Mel em 130 fases artesanais e 4 modos especiais (Resgate na Lava, Cofre Real, Rei Geleia Neon e a nova Fuga da Fábrica de Doces) rodando em até 120Hz com efeitos Foley orgânicos de estúdio. Combine especiais explosivos (Doces Listrados, Embrulhados, Bomba Choco, Peixinhos e Disco Doce), bônus diários de 7 dias, álbum colecionável e Google Cloud Save.\n\nJogue Agora na Google Play: https://sweetrygame.github.io/?go=play&src=creator\nSite oficial: https://sweetrygame.github.io/'
+    pitch_full:'Conheça Sweetry: O Reino dos Doces! Explore 8 mundos vibrantes com Pandi e Mel em 130 fases artesanais e modos especiais (Resgate na Lava, Rei Geleia Neon e a nova Fuga da Fábrica de Doces) rodando em até 120Hz com efeitos Foley orgânicos de estúdio. Combine especiais explosivos (Doces Listrados, Pacotinhos Especiais, Esfera Arco-Íris, Peixinhos e Disco Doce), personalize a vila, complete o álbum colecionável e salve com Google Cloud Save.\n\nJogue Agora na Google Play: https://sweetrygame.github.io/?go=play&src=creator\nSite oficial: https://sweetrygame.github.io/'
   },
   es: {
     nav_home:'← Volver al Sitio', nav_dl:'Juega Ahora',
@@ -519,7 +515,7 @@ var I18N = {
     c1_t:'Resumen Corto (Descripción)', c2_t:'Descripción Completa (Review)', cp_btn:'📋 Copiar Texto',
     lk_home:'Inicio', lk_priv:'Política de Privacidad', lk_terms:'Términos de Uso', copied:'✅ ¡Copiado al portapapeles!',
     pitch_short:'Sweetry: Reino de los Dulces — 130 niveles artesanales, 4 modos especiales (incluyendo Escape de la Fábrica de Dulces), combos fluidos a 120Hz y audio de estudio! Juega Ahora en Android: https://sweetrygame.github.io/?go=play&src=creator',
-    pitch_full:'¡Descubre Sweetry: Reino de los Dulces! Explora 8 mundos mágicos con Pandi y Mel en 130 niveles artesanales y 4 modos especiales (Rescate en Lava, Bóveda Real, Rey Gelatina Neón y el nuevo Escape de la Fábrica de Dulces) a 120Hz con audio de estudio AAA. Crea combos explosivos, abre cofres diarios de 7 días y sincroniza con Google Cloud Save.\n\nJuega Ahora en Google Play: https://sweetrygame.github.io/?go=play&src=creator\nSitio oficial: https://sweetrygame.github.io/'
+    pitch_full:'¡Descubre Sweetry: Reino de los Dulces! Explora 8 mundos mágicos con Pandi y Mel en 130 niveles artesanales y modos especiales (Rescate en Lava, Rey Gelatina Neón y el nuevo Escape de la Fábrica de Dulces) a 120Hz con audio de estudio AAA. Crea combos fluidos, personaliza tu aldea y sincroniza con Google Cloud Save.\n\nJuega Ahora en Google Play: https://sweetrygame.github.io/?go=play&src=creator\nSitio oficial: https://sweetrygame.github.io/'
   }
 };
 var CUR_LANG = 'en';
@@ -535,7 +531,7 @@ function setLang(l){
   var p2 = document.getElementById('pitch-full'); if (p2) p2.textContent = d.pitch_full;
   var yt = document.getElementById('yt-trailer');
   if (yt) {
-    var want = 'https://www.youtube.com/embed/' + (CUR_LANG === 'pt' ? 'Vss4qU7hqxM' : 'JkqWFsBameE') + '?rel=0';
+    var want = 'https://www.youtube.com/embed/' + (CUR_LANG === 'pt' ? 'z556tNWV_kg' : '4LE8pzdF99Y') + '?rel=0';
     if (yt.getAttribute('src') !== want) yt.setAttribute('src', want);
   }
   document.querySelectorAll('.lang-pills button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-l') === CUR_LANG); });

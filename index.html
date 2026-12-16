@@ -223,7 +223,7 @@
 
   /* Gallery */
   .shots{
-    display:grid; grid-template-columns:repeat(5,1fr); gap:14px;
+    display:grid; grid-template-columns:repeat(4,1fr); gap:14px;
   }
   .shot-card{
     background:rgba(255,255,255,.1); padding:8px; border-radius:22px; border:2px solid rgba(255,224,102,.32);
@@ -340,7 +340,7 @@
     </div>
     <div class="vid-wrap">
       <div class="vid-box">
-        <iframe id="yt-trailer" src="https://www.youtube.com/embed/JkqWFsBameE?rel=0" title="Sweetry Official Gameplay Trailer" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <iframe id="yt-trailer" src="https://www.youtube.com/embed/4LE8pzdF99Y?rel=0" title="Sweetry Official Gameplay Trailer" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>
     </div>
   </section>
@@ -355,7 +355,6 @@
       <div class="shot-card"><img data-shot="shot-map" src="media/shot-map-en.webp" alt="Sweetry Saga Map" loading="lazy"></div>
       <div class="shot-card"><img data-shot="shot-board" src="media/shot-board-en.webp" alt="Sweetry Gameplay" loading="lazy"></div>
       <div class="shot-card"><img data-shot="shot-village" src="media/shot-village-en.webp" alt="Sweetry Village" loading="lazy"></div>
-      <div class="shot-card"><img data-shot="shot-shop" src="media/shot-shop-en.webp" alt="Sweetry Sweet Shop" loading="lazy"></div>
     </div>
   </section>
 
@@ -365,11 +364,11 @@
       <p data-i="f_p">Built for pure puzzle joy — respect for your time, battery, and fun.</p>
     </div>
     <div class="feats">
-      <div class="feat"><div class="ic">⚡</div><h3 data-i="f1t">Explosive 120Hz Combos</h3><p data-i="f1p">Chain Striped Treats, Wrapped Bombs, Rainbow Choco Orbs, Flying Fish, and Sweet UFOs with ultra-fluid visual effects.</p></div>
+      <div class="feat"><div class="ic">⚡</div><h3 data-i="f1t">Explosive 120Hz Combos</h3><p data-i="f1p">Chain Striped Treats, Wrapped Treats, Rainbow Orbs, Flying Fish, and Sweet UFOs with ultra-fluid visual effects.</p></div>
       <div class="feat"><div class="ic">🎵</div><h3 data-i="f2t">Studio Foley Audio</h3><p data-i="f2p">Organic Foley textures, harmonic Major Pentatonic combo escalation, and dynamic auto-ducking tuned for crisp mobile speakers.</p></div>
       <div class="feat"><div class="ic">🗺️</div><h3 data-i="f3t">8 Magical Worlds</h3><p data-i="f3p">Travel with Pandi and Mel through Sugar Meadow, Caramel Valley, Golden Factory, Starlight Citadel, and beyond.</p></div>
       <div class="feat"><div class="ic">☁️</div><h3 data-i="f4t">Cloud Save &amp; Global Ranking</h3><p data-i="f4p">Keep your progress synced with Google Cloud Save, climb the Global Leaderboard, and unlock achievements anywhere you play.</p></div>
-      <div class="feat"><div class="ic">🎁</div><h3 data-i="f5t">4 Special Modes &amp; Daily Chests</h3><p data-i="f5p">Challenge Lava Rescue, Pin Vault, Neon Jelly King &amp; the new Candy Factory Escape, plus 7-day Royal Vault bonuses and Star Chests.</p></div>
+      <div class="feat"><div class="ic">🎁</div><h3 data-i="f5t">Special Action Modes</h3><p data-i="f5p">Challenge Lava Rescue, the Giant Neon Jelly King &amp; the new Candy Factory Escape, plus daily stages and village customization.</p></div>
       <div class="feat"><div class="ic">🐾</div><h3 data-i="f6t">Meet Pandi & Mel</h3><p data-i="f6p">Your cheerful mascots cheer every epic combo, celebrate victories, and keep the Sweet Kingdom alive.</p></div>
     </div>
   </section>
@@ -419,11 +418,11 @@ var I18N = {
     b1:'Handcrafted Levels', b2:'Epic Special Modes', b3:'Silky-Smooth Combo Engine', b4:'Studio Foley Audio',
     sc_h:'Explore the Sweet Kingdom', sc_p:'Vibrant sweet treats, explosive specials, adorable mascots, and cozy rewards.',
     f_h:'Why Players Love Sweetry', f_p:'Built for pure puzzle joy — crisp visuals, tactile audio, and epic modes.',
-    f1t:'Explosive 120Hz Combos', f1p:'Chain Striped Treats, Wrapped Bombs, Rainbow Choco Orbs, Flying Fish, and Sweet UFOs with ultra-fluid visual effects.',
+    f1t:'Explosive 120Hz Combos', f1p:'Chain Striped Treats, Wrapped Treats, Rainbow Orbs, Flying Fish, and Sweet UFOs with ultra-fluid visual effects.',
     f2t:'Studio Foley Audio', f2p:'Organic Foley textures, harmonic Major Pentatonic combo escalation, and dynamic auto-ducking tuned for crisp mobile speakers.',
     f3t:'8 Magical Worlds', f3p:'Travel with Pandi and Mel through Sugar Meadow, Caramel Valley, Golden Factory, Starlight Citadel, and beyond.',
     f4t:'Cloud Save & Global Ranking', f4p:'Keep your progress synced with Google Cloud Save, climb the Global Leaderboard, and unlock achievements anywhere you play.',
-    f5t:'4 Special Modes & Daily Chests', f5p:'Challenge Lava Rescue, Pin Vault, Neon Jelly King & the new Candy Factory Escape, plus 7-day Royal Vault bonuses and Star Chests.',
+    f5t:'Special Action Modes', f5p:'Challenge Lava Rescue, the Giant Neon Jelly King & the new Candy Factory Escape, plus daily stages and village customization.',
     f6t:'Meet Pandi & Mel', f6p:'Your cheerful mascots cheer every epic combo, celebrate victories, and keep the Sweet Kingdom alive.',
     end_h:'Ready for Explosive Sweet Combos?', end_p:'Jump into Sweetry on Android right now and explore the Sweet Kingdom with Pandi & Mel!',
     sh_btn:'💌 Share with Friends', pk_btn:'🎬 Press & Creators', ct_btn:'✉️ Support / Press',
@@ -440,11 +439,11 @@ var I18N = {
     b1:'Fases Artesanais', b2:'Modos Especiais Épicos', b3:'Motor Fluido em 120Hz', b4:'Áudio de Estúdio AAA',
     sc_h:'Explore o Reino dos Doces', sc_p:'Doces vibrantes, especiais explosivos, mascotes carismáticos e recompensas diárias.',
     f_h:'Por que os jogadores amam Sweetry', f_p:'Feito para diversão pura — efeitos cinematográficos e som orgânico de estúdio.',
-    f1t:'Combos Explosivos em 120Hz', f1p:'Encadeie Doces Listrados, Embrulhados, Bomba Choco, Peixinhos e Disco Doce com efeitos visuais superfluidos.',
+    f1t:'Combos Explosivos em 120Hz', f1p:'Encadeie Doces Listrados, Pacotinhos Especiais, Esfera Arco-Íris, Peixinhos e Disco Doce com efeitos visuais superfluidos.',
     f2t:'Áudio Orgânico de Estúdio', f2p:'Efeitos sonoros reais em camadas, escala pentatônica harmônica a cada combo e mixagem dinâmica em 60 FPS.',
     f3t:'8 Mundos Mágicos', f3p:'Viaje com Pandi e Mel pela Campina de Açúcar, Vale do Caramelo, Fábrica Dourada, Cidadela Estelar e muito mais.',
     f4t:'Salve na Nuvem e Ranking', f4p:'Sincronize suas estrelas com o Google Cloud Save, suba no Ranking Global e desbloqueie conquistas.',
-    f5t:'4 Modos Especiais e Baús Diários', f5p:'Desafie Resgate na Lava, Cofre Real, Rei Geleia Neon e a nova Fuga da Fábrica de Doces, além de bônus de 7 dias e Baús de Estrelas.',
+    f5t:'Modos Especiais de Ação', f5p:'Desafie Resgate na Lava, Chefe Gigante Rei Geleia Neon e a nova Fuga da Fábrica de Doces, além de metas diárias e personalização da vila.',
     f6t:'Conheça Pandi e Mel', f6p:'Os mascotes vibram a cada combo épico, comemoram suas vitórias e dão vida ao Reino dos Doces.',
     end_h:'Pronto para explodir combos doces?', end_p:'Entre no Sweetry no Android agora mesmo e explore o Reino dos Doces com Pandi e Mel!',
     sh_btn:'💌 Compartilhar com Amigos', pk_btn:'🎬 Kit Criadores / Press', ct_btn:'✉️ Suporte / Contato',
@@ -461,11 +460,11 @@ var I18N = {
     b1:'Niveles Artesanales', b2:'Modos Especiales Épicos', b3:'Motor Fluido 120Hz', b4:'Audio de Estudio AAA',
     sc_h:'Explora el Reino de los Dulces', sc_p:'Dulces vibrantes, combos explosivos, mascotas adorables y premios diarios.',
     f_h:'Por qué aman Sweetry', f_p:'Diseñado para pura diversión con animaciones fluidas y sonido orgánico.',
-    f1t:'Combos Explosivos en 120Hz', f1p:'Combina Rayados, Bombas, Bomba Choco, Peces y OVNI Dulce con efectos increíbles.',
+    f1t:'Combos Explosivos en 120Hz', f1p:'Combina Rayados, Paquetes Dulces, Esfera Arcoíris, Peces y OVNI Dulce con efectos increíbles.',
     f2t:'Audio Orgánico de Estudio', f2p:'Efectos Foley en capas, escala pentatónica ascendente en cada combo y compresión nítida para móviles.',
     f3t:'8 Mundos Mágicos', f3p:'Viaja con Pandi y Mel por praderas de azúcar, valles de caramelo, la Fábrica Dorada y la Ciudadela Estelar.',
     f4t:'Guardado en la Nube y Ranking', f4p:'Sincroniza tu progreso con Google Cloud Save, compite en el Ranking Global y desbloquea logros.',
-    f5t:'4 Modos Especiales y Cofres Diarios', f5p:'Desafía Rescate en Lava, Bóveda Real, Rey Gelatina Neón y el nuevo Escape de la Fábrica de Dulces, además de cofres de 7 días.',
+    f5t:'Modos Especiales de Acción', f5p:'Desafía Rescate en Lava, Rey Gelatina Neón y el nuevo Escape de la Fábrica de Dulces, además de metas diarias y personalización de la aldea.',
     f6t:'Conoce a Pandi y Mel', f6p:'Tus mascotas celebran cada combo épico y dan vida al Reino de los Dulces.',
     end_h:'¿Listo para combinar dulces?', end_p:'¡Juega ahora Sweetry en Android y explora el Reino de los Dulces con Pandi y Mel!',
     sh_btn:'💌 Compartir con Amigos', pk_btn:'🎬 Kit Prensa / Creadores', ct_btn:'✉️ Soporte / Prensa',
@@ -484,7 +483,7 @@ function setLang(l){
   document.querySelectorAll('img[data-shot]').forEach(function(img){ img.src = 'media/' + img.getAttribute('data-shot') + '-' + imgLang + '.webp'; });
   var yt = document.getElementById('yt-trailer');
   if (yt) {
-    var want = 'https://www.youtube.com/embed/' + (CUR_LANG === 'pt' ? 'Vss4qU7hqxM' : 'JkqWFsBameE') + '?rel=0';
+    var want = 'https://www.youtube.com/embed/' + (CUR_LANG === 'pt' ? 'z556tNWV_kg' : '4LE8pzdF99Y') + '?rel=0';
     if (yt.getAttribute('src') !== want) yt.setAttribute('src', want);
   }
   document.querySelectorAll('.lang-pills button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-l') === CUR_LANG); });
