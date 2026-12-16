@@ -1,0 +1,1809 @@
+/* ============================================================================
+ * Sweetry — JuiceAudioEngine (AAA Psychoacoustic Web Audio Engine v7 / mp13)
+ * Zero-Latency Android WebView / Chrome Organic Foley & Dynamic Music System
+ *
+ * Implements 5 Studio AAA Audio Engineering Techniques:
+ *   1. Async Preload & AudioBuffer Decoding Cache (0ms zero-latency trigger)
+ *   2. Major Pentatonic Pitch Escalation: playCombo(comboCount, soundKey, opts)
+ *      with harmonic intervals [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24] & timeout reset
+ *   3. Humanization (Anti-Fatigue): ±4% pitch & ±5% gain micro-randomization
+ *      + non-repeating variation picker so identical samples never repeat mechanically
+ *   4. Multi-Band Layering & Master DynamicsCompressorNode: playLayered(layers, opts)
+ *      (Sub-Bass weight + Organic Foley mid-body + High Sparkle) with zero mobile clipping
+ *   5. Responsive 400ms Auto-Ducking: smoothly ducks BGM on high-priority impacts,
+ *      explosions, crits, combo chains & victories, recovering smoothly in 400ms
+ *
+ * Exposes `window.JuiceAudioEngine`, `window.juiceAudio`, and 100% compatible
+ * `window.SWEETRY_AUDIO` for index.html and all 4 Special Modes.
+ * ============================================================================ */
+(function () {
+  "use strict";
+
+  if (window.SWEETRY_AUDIO && window.JuiceAudioEngine) return;
+
+  var ASSET_VER = "mp15";
+  var LOGICAL_W = 540;
+  var MAX_PAN = 0.55;
+  var MAX_CORE_PAN = 0.75;
+
+  /* Harmonic Major Pentatonic Scale (never sounds dissonant across combo chains) */
+  var PENTATONIC_SEMITONES = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+  var GENTLE_COIN_PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16];
+
+  var MODE_MUSIC = {
+    lava_rescue: "assets/mus_game_caramel.ogg?v=" + ASSET_VER,
+    pin_vault: "assets/mus_game_castle.ogg?v=" + ASSET_VER,
+    neon_boss: "assets/mus_game_starlight.ogg?v=" + ASSET_VER,
+    candy_factory: "assets/mus_game_caramel.ogg?v=" + ASSET_VER,
+    caramel: "assets/mus_game_caramel.ogg?v=" + ASSET_VER,
+    castle: "assets/mus_game_castle.ogg?v=" + ASSET_VER,
+    starlight: "assets/mus_game_starlight.ogg?v=" + ASSET_VER,
+    menu: "assets/f6_audio_mus_menu.ogg?v=" + ASSET_VER
+  };
+
+  function resolveModeMusicSrc(modeId) {
+    return MODE_MUSIC[modeId] || null;
+  }
+
+  function vUrl(path) {
+    return path + "?v=" + ASSET_VER;
+  }
+
+  /* ==========================================================================
+   * 3-Band Psychoacoustic Organic Foley Event Definitions
+   * (Sub-Bass Punch + Recorded Physical Foley Body + High Acoustic Sparkle)
+   * ========================================================================== */
+  var LAVA_TAP_SPEC = {
+    throttleMs: 36,
+    autoComboWindowMs: 1350,
+    layers: [
+      {
+        urls: [
+          vUrl("assets/sfx/lava_tap_1.ogg"),
+          vUrl("assets/sfx/lava_tap_2.ogg"),
+          vUrl("assets/sfx/lava_tap_3.ogg")
+        ],
+        gain: 0.90,
+        rate: 1.0,
+        delay: 0,
+        climbPentatonic: true
+      }
+    ]
+  };
+
+  var LAVA_QUENCH_SPEC = {
+    throttleMs: 70,
+    priority: true,
+    autoDuck: { factor: 0.42, holdMs: 60, recoveryMs: 400 },
+    layers: [
+      { url: vUrl("assets/sfx/lava_quench.ogg"), gain: 0.92, rate: 1.0, delay: 0 }
+    ]
+  };
+
+  var PIN_SLIDE_SPEC = {
+    throttleMs: 50,
+    layers: [
+      { url: vUrl("assets/sfx/pin_slide.ogg"), gain: 0.88, rate: 1.0, delay: 0 }
+    ]
+  };
+
+  var PIN_ACID_SPEC = {
+    throttleMs: 105,
+    layers: [
+      { url: vUrl("assets/sfx/pin_acid.ogg"), gain: 0.80, rate: 1.0, delay: 0 }
+    ]
+  };
+
+  var PIN_OBSIDIAN_SPEC = {
+    throttleMs: 70,
+    priority: true,
+    autoDuck: { factor: 0.50, holdMs: 45, recoveryMs: 400 },
+    layers: [
+      { url: vUrl("assets/sfx/pin_obsidian.ogg"), gain: 0.88, rate: 1.0, delay: 0 }
+    ]
+  };
+
+  var PIN_COIN_SPEC = {
+    throttleMs: 34,
+    type: "coin_collect",
+    layers: [
+      {
+        urls: [
+          vUrl("assets/sfx/pin_coin_1.ogg"),
+          vUrl("assets/sfx/pin_coin_2.ogg"),
+          vUrl("assets/sfx/pin_coin_3.ogg")
+        ],
+        gain: 0.82,
+        rate: 1.0,
+        delay: 0,
+        pitchJitter: 0.025,
+        gainJitter: 0.05
+      }
+    ]
+  };
+
+  var BOSS_CANNON_SPEC = {
+    throttleMs: 24,
+    layers: [
+      {
+        urls: [
+          vUrl("assets/sfx/boss_cannon_1.ogg"),
+          vUrl("assets/sfx/boss_cannon_2.ogg"),
+          vUrl("assets/sfx/boss_cannon_3.ogg")
+        ],
+        gain: 0.84,
+        rate: 1.0,
+        delay: 0
+      }
+    ]
+  };
+
+  var BOSS_PARRY_SPEC = {
+    throttleMs: 50,
+    autoComboWindowMs: 1600,
+    autoDuck: { factor: 0.56, holdMs: 35, recoveryMs: 400 },
+    layers: [
+      { url: vUrl("assets/sfx/boss_parry.ogg"), gain: 0.92, rate: 1.0, delay: 0, climbPentatonic: true }
+    ]
+  };
+
+  var BOSS_OVERDRIVE_SPEC = {
+    throttleMs: 320,
+    priority: true,
+    autoDuck: { factor: 0.40, holdMs: 120, recoveryMs: 400 },
+    layers: [
+      { url: vUrl("assets/sfx/boss_overdrive.ogg"), gain: 0.92, rate: 1.0, delay: 0, pitchJitter: 0.015 }
+    ]
+  };
+
+  var BOSS_LASER_SPEC = {
+    throttleMs: 240,
+    priority: true,
+    autoDuck: { factor: 0.34, holdMs: 380, recoveryMs: 400 },
+    layers: [
+      { url: vUrl("assets/sfx/boss_laser.ogg"), gain: 0.94, rate: 1.0, delay: 0, pitchJitter: 0.015 }
+    ]
+  };
+
+  var BOSS_WIN_SPEC = {
+    throttleMs: 400,
+    priority: true,
+    autoDuck: { factor: 0.28, holdMs: 950, recoveryMs: 400 },
+    layers: [
+      { url: vUrl("assets/sfx/boss_win.ogg"), gain: 0.95, rate: 1.0, delay: 0, pitchJitter: 0.008, gainJitter: 0.02 }
+    ]
+  };
+
+  var HUB_TAP_SPEC = {
+    throttleMs: 42,
+    layers: [
+      { url: vUrl("assets/sfx/hub_tap.ogg"), gain: 0.76, rate: 1.0, delay: 0 }
+    ]
+  };
+
+  var EVENTS = {
+    /* Mode 1: Lava Rescue */
+    lava_tap: LAVA_TAP_SPEC,
+    ice_crack: LAVA_TAP_SPEC,
+    lava_armor: {
+      throttleMs: 42,
+      layers: [
+        { url: vUrl("assets/sfx/lava_armor.ogg"), gain: 0.92, rate: 1.0, delay: 0 }
+      ]
+    },
+    lava_beam: {
+      throttleMs: 45,
+      layers: [
+        { url: vUrl("assets/sfx/lava_beam.ogg"), gain: 0.86, rate: 1.0, delay: 0 }
+      ]
+    },
+    lava_quench: LAVA_QUENCH_SPEC,
+    vent_quench: LAVA_QUENCH_SPEC,
+    cryo_blast: {
+      throttleMs: 85,
+      priority: true,
+      autoDuck: { factor: 0.40, holdMs: 80, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/lava_quench.ogg"), gain: 0.90, rate: 1.0, delay: 0 },
+        { url: vUrl("assets/sfx/lava_beam.ogg"), gain: 0.72, rate: 1.05, delay: 0.024 }
+      ]
+    },
+    lava_trap: {
+      throttleMs: 110,
+      autoDuck: { factor: 0.50, holdMs: 60, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/lava_trap.ogg"), gain: 0.88, rate: 1.0, delay: 0 }
+      ]
+    },
+    lava_win: {
+      throttleMs: 400,
+      priority: true,
+      autoDuck: { factor: 0.30, holdMs: 850, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/lava_win.ogg"), gain: 0.92, rate: 1.0, delay: 0, pitchJitter: 0.008, gainJitter: 0.02 }
+      ]
+    },
+
+    /* Mode 2: Pull the Pins (Royal Vault) */
+    pin_tap: {
+      throttleMs: 42,
+      autoComboWindowMs: 1400,
+      layers: [
+        {
+          urls: [
+            vUrl("assets/sfx/pin_tap_1.ogg"),
+            vUrl("assets/sfx/pin_tap_2.ogg"),
+            vUrl("assets/sfx/pin_tap_3.ogg")
+          ],
+          gain: 0.86,
+          rate: 1.0,
+          delay: 0,
+          climbPentatonic: true
+        }
+      ]
+    },
+    pin_slide: PIN_SLIDE_SPEC,
+    pin_pull: PIN_SLIDE_SPEC,
+    pin_acid: PIN_ACID_SPEC,
+    acid_drain: PIN_ACID_SPEC,
+    pin_obsidian: PIN_OBSIDIAN_SPEC,
+    steam_cool: PIN_OBSIDIAN_SPEC,
+    pin_coin: PIN_COIN_SPEC,
+    coin_collect: PIN_COIN_SPEC,
+    pin_win: {
+      throttleMs: 400,
+      priority: true,
+      autoDuck: { factor: 0.30, holdMs: 850, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/pin_win.ogg"), gain: 0.92, rate: 1.0, delay: 0, pitchJitter: 0.008, gainJitter: 0.02 }
+      ]
+    },
+
+    /* Mode 3: Giant Neon Jelly Boss */
+    boss_cannon: BOSS_CANNON_SPEC,
+    cannon_shot: BOSS_CANNON_SPEC,
+    boss_slime: {
+      throttleMs: 32,
+      layers: [
+        {
+          urls: [
+            vUrl("assets/sfx/el_jelly_burst.ogg"),
+            vUrl("assets/sfx/boss_slime_1.ogg"),
+            vUrl("assets/sfx/boss_slime_2.ogg")
+          ],
+          gain: 0.82,
+          rate: 1.0,
+          delay: 0
+        }
+      ]
+    },
+    boss_parry: BOSS_PARRY_SPEC,
+    meteor_parry: BOSS_PARRY_SPEC,
+    boss_crit: {
+      throttleMs: 60,
+      type: "boss_crit",
+      priority: true,
+      autoComboWindowMs: 1750,
+      autoDuck: { factor: 0.44, holdMs: 45, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/boss_crit.ogg"), gain: 0.94, rate: 1.0, delay: 0, climbPentatonic: true, pitchJitter: 0.028 }
+      ]
+    },
+    boss_overdrive: BOSS_OVERDRIVE_SPEC,
+    overdrive_ready: BOSS_OVERDRIVE_SPEC,
+    boss_laser: BOSS_LASER_SPEC,
+    mega_laser: BOSS_LASER_SPEC,
+    boss_win: BOSS_WIN_SPEC,
+    boss_shatter: BOSS_WIN_SPEC,
+
+    /* Mode 4: Candy Factory Escape */
+    factory_tap: {
+      throttleMs: 38,
+      autoComboWindowMs: 1300,
+      layers: [
+        {
+          urls: [
+            vUrl("assets/sfx/factory_tap_1.ogg"),
+            vUrl("assets/sfx/factory_tap_2.ogg"),
+            vUrl("assets/sfx/factory_tap_3.ogg")
+          ],
+          gain: 0.90,
+          rate: 1.0,
+          delay: 0,
+          climbPentatonic: true
+        }
+      ]
+    },
+    factory_gear: {
+      throttleMs: 45,
+      autoComboWindowMs: 1650,
+      layers: [
+        { url: vUrl("assets/sfx/factory_gear.ogg"), gain: 0.92, rate: 1.0, delay: 0, climbPentatonic: true, pitchJitter: 0.03 }
+      ]
+    },
+    factory_fuse: {
+      throttleMs: 65,
+      priority: true,
+      autoDuck: { factor: 0.46, holdMs: 55, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/factory_fuse.ogg"), gain: 0.92, rate: 1.0, delay: 0 }
+      ]
+    },
+    factory_boom: {
+      throttleMs: 95,
+      priority: true,
+      autoDuck: { factor: 0.42, holdMs: 75, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/factory_boom.ogg"), gain: 0.92, rate: 1.0, delay: 0 }
+      ]
+    },
+    factory_win: {
+      throttleMs: 400,
+      priority: true,
+      autoDuck: { factor: 0.30, holdMs: 850, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/factory_win.ogg"), gain: 0.92, rate: 1.0, delay: 0, pitchJitter: 0.008, gainJitter: 0.02 }
+      ]
+    },
+
+    /* Core Puzzle Combo & Special Layering (powered by ElevenLabs v3 Foley) */
+    combo_clear: {
+      throttleMs: 28,
+      layers: [
+        {
+          urls: [
+            vUrl("assets/sfx/el_candy_pop.ogg"),
+            vUrl("assets/sfx/clear.ogg"),
+            vUrl("assets/sfx/clear_2.ogg"),
+            vUrl("assets/sfx/clear_3.ogg"),
+            vUrl("assets/sfx/clear_4.ogg")
+          ],
+          gain: 0.88,
+          rate: 1.0,
+          delay: 0,
+          climbPentatonic: true
+        }
+      ]
+    },
+    special_explosion: {
+      throttleMs: 80,
+      priority: true,
+      autoDuck: { factor: 0.38, holdMs: 70, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/el_special_explosion.ogg"), gain: 0.94, rate: 1.0, delay: 0 }
+      ]
+    },
+
+    /* Arcade UI & Monetization */
+    hub_tap: HUB_TAP_SPEC,
+    ui_tap: HUB_TAP_SPEC,
+    booster_cast: {
+      throttleMs: 110,
+      priority: true,
+      autoDuck: { factor: 0.45, holdMs: 55, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/booster_cast.ogg"), gain: 0.92, rate: 1.0, delay: 0, pitchJitter: 0.02 }
+      ]
+    },
+    revive_save: {
+      throttleMs: 240,
+      priority: true,
+      autoDuck: { factor: 0.38, holdMs: 320, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/revive_save.ogg"), gain: 0.92, rate: 1.0, delay: 0, pitchJitter: 0.01 }
+      ]
+    },
+    iap_cash: {
+      throttleMs: 140,
+      priority: true,
+      autoDuck: { factor: 0.45, holdMs: 120, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/iap_cash.ogg"), gain: 0.92, rate: 1.0, delay: 0, pitchJitter: 0.015 }
+      ]
+    },
+
+    /* Global Victory & Defeat */
+    victory: {
+      throttleMs: 400,
+      priority: true,
+      autoDuck: { factor: 0.30, holdMs: 850, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/sweetry_win.ogg"), gain: 0.94, rate: 1.0, delay: 0, pitchJitter: 0.008, gainJitter: 0.02 }
+      ]
+    },
+    defeat: {
+      throttleMs: 400,
+      priority: true,
+      autoDuck: { factor: 0.38, holdMs: 550, recoveryMs: 400 },
+      layers: [
+        { url: vUrl("assets/sfx/lose.ogg"), gain: 0.92, rate: 1.0, delay: 0, pitchJitter: 0.01, gainJitter: 0.02 }
+      ]
+    }
+  };
+
+  /* Complete core & acoustic Foley catalog */
+  var CORE_SFX_URLS = {
+    unlock: vUrl("assets/f6_audio_sfx_unlock.ogg"),
+    starpop: vUrl("assets/f6_audio_sfx_starpop.ogg"),
+    coinfly: vUrl("assets/f6_audio_sfx_coinfly.ogg"),
+    travel: vUrl("assets/f6_audio_sfx_travel.ogg"),
+    bannerswap: vUrl("assets/f6_audio_sfx_bannerswap.ogg"),
+    winbig: vUrl("assets/f6_audio_sfx_winbig.ogg"),
+    click: vUrl("assets/f6_audio_sfx_click.ogg"),
+    ui: vUrl("assets/f6_audio_sfx_click.ogg"),
+    gelo: vUrl("assets/f6_audio_sfx2_gelo.ogg"),
+    pedra: vUrl("assets/f6_audio_sfx2_pedra.ogg"),
+    choco: vUrl("assets/f6_audio_sfx2_choco.ogg"),
+    corrente: vUrl("assets/f6_audio_sfx2_corrente.ogg"),
+    creme: vUrl("assets/f6_audio_sfx2_creme.ogg"),
+    thump: vUrl("assets/f6_audio_sfx2_thump.ogg"),
+    woosh: vUrl("assets/f6_audio_sfx2_woosh.ogg"),
+    acid_bubble: vUrl("assets/sfx/acid_bubble.ogg"),
+    bad: vUrl("assets/sfx/bad.ogg"),
+    booster_cast: vUrl("assets/sfx/booster_cast.ogg"),
+    boss_boom: vUrl("assets/sfx/boss_boom.ogg"),
+    boss_cannon_1: vUrl("assets/sfx/boss_cannon_1.ogg"),
+    boss_cannon_2: vUrl("assets/sfx/boss_cannon_2.ogg"),
+    boss_cannon_3: vUrl("assets/sfx/boss_cannon_3.ogg"),
+    boss_crit: vUrl("assets/sfx/boss_crit.ogg"),
+    boss_laser: vUrl("assets/sfx/boss_laser.ogg"),
+    boss_overdrive: vUrl("assets/sfx/boss_overdrive.ogg"),
+    boss_parry: vUrl("assets/sfx/boss_parry.ogg"),
+    boss_slime_1: vUrl("assets/sfx/boss_slime_1.ogg"),
+    boss_slime_2: vUrl("assets/sfx/boss_slime_2.ogg"),
+    boss_win: vUrl("assets/sfx/boss_win.ogg"),
+    bst_bomb: vUrl("assets/sfx/bst_bomb.ogg"),
+    bst_ufo: vUrl("assets/sfx/bst_ufo.ogg"),
+    buy: vUrl("assets/sfx/buy.ogg"),
+    cannon_1: vUrl("assets/sfx/cannon_1.ogg"),
+    cannon_2: vUrl("assets/sfx/cannon_2.ogg"),
+    cannon_3: vUrl("assets/sfx/cannon_3.ogg"),
+    chameleon: vUrl("assets/sfx/chameleon.ogg"),
+    clear: vUrl("assets/sfx/clear.ogg"),
+    clear_2: vUrl("assets/sfx/clear_2.ogg"),
+    clear_3: vUrl("assets/sfx/clear_3.ogg"),
+    clear_4: vUrl("assets/sfx/clear_4.ogg"),
+    combo: vUrl("assets/sfx/combo.ogg"),
+    conveyor: vUrl("assets/sfx/conveyor.ogg"),
+    crit_crunch: vUrl("assets/sfx/crit_crunch.ogg"),
+    daily_claim: vUrl("assets/sfx/daily_claim.ogg"),
+    delicia: vUrl("assets/sfx/delicia.ogg"),
+    doce: vUrl("assets/sfx/doce.ogg"),
+    docetotal: vUrl("assets/sfx/docetotal.ogg"),
+    el_candy_pop: vUrl("assets/sfx/el_candy_pop.ogg"),
+    el_jelly_burst: vUrl("assets/sfx/el_jelly_burst.ogg"),
+    el_special_explosion: vUrl("assets/sfx/el_special_explosion.ogg"),
+    epico: vUrl("assets/sfx/epico.ogg"),
+    factory_boom: vUrl("assets/sfx/factory_boom.ogg"),
+    factory_fuse: vUrl("assets/sfx/factory_fuse.ogg"),
+    factory_gear: vUrl("assets/sfx/factory_gear.ogg"),
+    factory_tap_1: vUrl("assets/sfx/factory_tap_1.ogg"),
+    factory_tap_2: vUrl("assets/sfx/factory_tap_2.ogg"),
+    factory_tap_3: vUrl("assets/sfx/factory_tap_3.ogg"),
+    factory_win: vUrl("assets/sfx/factory_win.ogg"),
+    goal_tick: vUrl("assets/sfx/goal_tick.ogg"),
+    hammer: vUrl("assets/sfx/hammer.ogg"),
+    hub_tap: vUrl("assets/sfx/hub_tap.ogg"),
+    iap_cash: vUrl("assets/sfx/iap_cash.ogg"),
+    ice_shatter_1: vUrl("assets/sfx/ice_shatter_1.ogg"),
+    ice_shatter_2: vUrl("assets/sfx/ice_shatter_2.ogg"),
+    ice_shatter_3: vUrl("assets/sfx/ice_shatter_3.ogg"),
+    irado: vUrl("assets/sfx/irado.ogg"),
+    land_pop: vUrl("assets/sfx/land_pop.ogg"),
+    lava_armor: vUrl("assets/sfx/lava_armor.ogg"),
+    lava_beam: vUrl("assets/sfx/lava_beam.ogg"),
+    lava_quench: vUrl("assets/sfx/lava_quench.ogg"),
+    lava_rumble: vUrl("assets/sfx/lava_rumble.ogg"),
+    lava_tap_1: vUrl("assets/sfx/lava_tap_1.ogg"),
+    lava_tap_2: vUrl("assets/sfx/lava_tap_2.ogg"),
+    lava_tap_3: vUrl("assets/sfx/lava_tap_3.ogg"),
+    lava_trap: vUrl("assets/sfx/lava_trap.ogg"),
+    lava_win: vUrl("assets/sfx/lava_win.ogg"),
+    level_start: vUrl("assets/sfx/level_start.ogg"),
+    level_tap: vUrl("assets/sfx/level_tap.ogg"),
+    lose: vUrl("assets/sfx/lose.ogg"),
+    mascot_mel: vUrl("assets/sfx/mascot_mel.ogg"),
+    mascot_pandi: vUrl("assets/sfx/mascot_pandi.ogg"),
+    mega_beam: vUrl("assets/sfx/mega_beam.ogg"),
+    mk_bomb: vUrl("assets/sfx/mk_bomb.ogg"),
+    mk_fish: vUrl("assets/sfx/mk_fish.ogg"),
+    mk_striped: vUrl("assets/sfx/mk_striped.ogg"),
+    mk_wrap: vUrl("assets/sfx/mk_wrap.ogg"),
+    modal_close: vUrl("assets/sfx/modal_close.ogg"),
+    modal_drop: vUrl("assets/sfx/modal_drop.ogg"),
+    parry_bonk: vUrl("assets/sfx/parry_bonk.ogg"),
+    piggy_break: vUrl("assets/sfx/piggy_break.ogg"),
+    pin_acid: vUrl("assets/sfx/pin_acid.ogg"),
+    pin_coin_1: vUrl("assets/sfx/pin_coin_1.ogg"),
+    pin_coin_2: vUrl("assets/sfx/pin_coin_2.ogg"),
+    pin_coin_3: vUrl("assets/sfx/pin_coin_3.ogg"),
+    pin_obsidian: vUrl("assets/sfx/pin_obsidian.ogg"),
+    pin_slide: vUrl("assets/sfx/pin_slide.ogg"),
+    pin_tap_1: vUrl("assets/sfx/pin_tap_1.ogg"),
+    pin_tap_2: vUrl("assets/sfx/pin_tap_2.ogg"),
+    pin_tap_3: vUrl("assets/sfx/pin_tap_3.ogg"),
+    pin_win: vUrl("assets/sfx/pin_win.ogg"),
+    portal: vUrl("assets/sfx/portal.ogg"),
+    revive: vUrl("assets/sfx/revive.ogg"),
+    revive_save: vUrl("assets/sfx/revive_save.ogg"),
+    shuffle: vUrl("assets/sfx/shuffle.ogg"),
+    slime_splat: vUrl("assets/sfx/slime_splat.ogg"),
+    special: vUrl("assets/sfx/special.ogg"),
+    sp_bomb: vUrl("assets/sfx/sp_bomb.ogg"),
+    sp_combo: vUrl("assets/sfx/sp_combo.ogg"),
+    sp_striped: vUrl("assets/sfx/sp_striped.ogg"),
+    sp_wrap: vUrl("assets/sfx/sp_wrap.ogg"),
+    star_big: vUrl("assets/sfx/star_big.ogg"),
+    steam_hiss: vUrl("assets/sfx/steam_hiss.ogg"),
+    swap: vUrl("assets/sfx/swap.ogg"),
+    sweetry_boot_logo: vUrl("assets/sfx/sweetry_boot_logo.ogg"),
+    sweetry_combo: vUrl("assets/sfx/sweetry_combo.ogg"),
+    sweetry_hype: vUrl("assets/sfx/sweetry_hype.ogg"),
+    sweetry_jingle: vUrl("assets/sfx/sweetry_jingle.ogg"),
+    sweetry_win: vUrl("assets/sfx/sweetry_win.ogg"),
+    water_splash: vUrl("assets/sfx/water_splash.ogg"),
+    win: vUrl("assets/sfx/win.ogg"),
+    zap: vUrl("assets/sfx/clear.ogg"),
+    bst_cross: vUrl("assets/sfx/sp_striped.ogg"),
+    sweetry_chime: vUrl("assets/sfx/star_big.ogg")
+  };
+
+  /* Core puzzle SFX keys that automatically trigger 400ms BGM auto-ducking */
+  var CORE_HIGH_PRIORITY_DUCK = {
+    sp_bomb: 0.42,
+    sp_combo: 0.38,
+    bst_bomb: 0.42,
+    bst_ufo: 0.42,
+    win: 0.34,
+    winbig: 0.32,
+    sweetry_win: 0.32,
+    sweetry_hype: 0.36,
+    docetotal: 0.44,
+    epico: 0.48,
+    piggy_break: 0.44
+  };
+
+  var MODE_EVENT_BANKS = {
+    lava_rescue: ["lava_tap", "lava_armor", "lava_beam", "lava_quench", "lava_trap", "lava_win", "booster_cast", "revive_save", "hub_tap"],
+    pin_vault: ["pin_tap", "pin_slide", "pin_acid", "pin_obsidian", "pin_coin", "pin_win", "lava_trap", "booster_cast", "revive_save", "hub_tap"],
+    neon_boss: ["boss_cannon", "boss_slime", "boss_parry", "boss_crit", "boss_overdrive", "boss_laser", "boss_win", "defeat", "booster_cast", "revive_save", "hub_tap"],
+    candy_factory: ["factory_tap", "factory_gear", "factory_fuse", "factory_boom", "factory_win", "booster_cast", "revive_save", "hub_tap"]
+  };
+
+  var TOP_PRELOAD_EVENTS = [
+    "hub_tap", "booster_cast", "revive_save", "iap_cash", "combo_clear",
+    "lava_tap", "lava_armor", "lava_beam", "lava_quench", "lava_trap", "lava_win",
+    "pin_tap", "pin_slide", "pin_acid", "pin_obsidian", "pin_coin", "pin_win",
+    "boss_cannon", "boss_slime", "boss_parry", "boss_crit", "boss_overdrive", "boss_laser", "boss_win",
+    "factory_tap", "factory_gear", "factory_fuse", "factory_boom", "factory_win",
+    "defeat"
+  ];
+
+  /* ==========================================================================
+   * JuiceAudioEngine Class — Modular Zero-Latency Web Audio API Engine
+   * ========================================================================== */
+  function JuiceAudioEngine(options) {
+    var cfg = options || {};
+    this.maxPolyphony = cfg.maxPolyphony || 28;
+    this.sfxHeadroom = cfg.sfxHeadroom || 0.86;
+    this.musicHeadroom = cfg.musicHeadroom || 0.72;
+    this.pitchJitter = typeof cfg.pitchJitter === "number" ? cfg.pitchJitter : 0.04; // ±4% humanization
+    this.gainJitter = typeof cfg.gainJitter === "number" ? cfg.gainJitter : 0.05;   // ±5% humanization
+    this.comboResetMs = cfg.comboResetMs || 2400;
+    this.duckRecoveryMs = cfg.duckRecoveryMs || 400; // 400ms smooth auto-duck recovery
+    this.reverbWet = typeof cfg.reverbWet === "number" ? cfg.reverbWet : 0.11;
+    this.reverbSeconds = cfg.reverbSeconds || 0.24;
+    this.pentatonicSemitones = cfg.pentatonicSemitones || PENTATONIC_SEMITONES.slice();
+
+    this.events = EVENTS;
+    this.coreUrls = CORE_SFX_URLS;
+
+    this._ctx = null;
+    this._bus = null;
+    this._unlocked = false;
+    this._preloadedWarm = false;
+    this._activeVoices = 0;
+
+    this._bufCache = {};
+    this._fetchFailed = {};
+    this._pendingLoads = {};
+
+    this._lastEventT = {};
+    this._lastVarIdx = {};
+    this._eventAutoStreak = {};
+
+    /* Global playCombo() state */
+    this._comboCount = 0;
+    this._comboLastAt = 0;
+    this._comboTimer = 0;
+
+    /* Coin streak state */
+    this._coinCount = 0;
+    this._coinStreak = 0;
+    this._lastCoinT = 0;
+
+    this._htmlPool = [];
+    this._htmlPoolIdx = 0;
+
+    /* Dynamic Music & 400ms Auto-Ducking state */
+    this._musicEl = {};
+    this._curMode = null;
+    this._curMusicAudio = null;
+    this._hostMusicPaused = false;
+    this._musicDuck = 1.0;
+    this._duckHoldTimer = 0;
+    this._duckAnimRaf = 0;
+    this._fadeList = [];
+    this._fadeRaf = 0;
+
+    this._stats = {
+      engine: "JuiceAudioEngine",
+      version: ASSET_VER,
+      played: 0,
+      combosPlayed: 0,
+      layeredPlayed: 0,
+      autoDucks: 0,
+      throttled: 0,
+      htmlFallbacks: 0,
+      lastEvent: null,
+      lastComboCount: 0,
+      byEvent: {}
+    };
+  }
+
+  /* Settings readers aligned with Sweetry localStorage keys */
+  JuiceAudioEngine.prototype._readBool = function (key, defVal) {
+    try {
+      var v = localStorage.getItem(key);
+      return v == null ? defVal : v !== "0";
+    } catch (_) {
+      return defVal;
+    }
+  };
+
+  JuiceAudioEngine.prototype._readVolPct = function (key, defVal) {
+    try {
+      var s = localStorage.getItem(key);
+      var v = s == null ? defVal : Number(s);
+      if (isNaN(v)) return defVal;
+      return Math.max(0, Math.min(100, v));
+    } catch (_) {
+      return defVal;
+    }
+  };
+
+  JuiceAudioEngine.prototype.isSfxEnabled = function () {
+    return this._readBool("cm3_sfx", true) && !window._dvSilenced && !document.hidden;
+  };
+
+  JuiceAudioEngine.prototype.isMusicEnabled = function () {
+    return this._readBool("cm3_music", true) && !window._dvSilenced && !document.hidden;
+  };
+
+  JuiceAudioEngine.prototype.getVolSfx = function () {
+    return this._readVolPct("cm3_vols", 60) / 100;
+  };
+
+  JuiceAudioEngine.prototype.getVolMusic = function () {
+    return this._readVolPct("cm3_volm", 50) / 100;
+  };
+
+  /* Low-latency AudioContext acquisition (shares host AC if available) */
+  JuiceAudioEngine.prototype.getAudioContext = function (createIfMissing) {
+    if (this._ctx) return this._ctx;
+    try {
+      if (typeof window.ac === "function") {
+        if (createIfMissing) this._ctx = window.ac();
+      } else if (createIfMissing) {
+        var Ctor = window.AudioContext || window.webkitAudioContext;
+        if (Ctor) {
+          try {
+            this._ctx = new Ctor({ latencyHint: "interactive" });
+          } catch (_) {
+            this._ctx = new Ctor();
+          }
+        }
+      }
+    } catch (_) {}
+    return this._ctx;
+  };
+
+  JuiceAudioEngine.prototype._buildWarmRoomImpulse = function (ctx) {
+    var sr = ctx.sampleRate || 44100;
+    var len = Math.max(1, Math.floor(sr * this.reverbSeconds));
+    var impulse = ctx.createBuffer(2, len, sr);
+    var attackSamples = Math.max(1, Math.floor(sr * 0.004));
+    for (var ch = 0; ch < 2; ch++) {
+      var data = impulse.getChannelData(ch);
+      var lp = 0;
+      for (var i = 0; i < len; i++) {
+        var white = Math.random() * 2 - 1;
+        lp = lp * 0.78 + white * 0.22;
+        var decay = Math.exp(-i / (sr * 0.062));
+        var fadeIn = i < attackSamples ? (i / attackSamples) : 1;
+        data[i] = lp * decay * fadeIn;
+      }
+    }
+    return impulse;
+  };
+
+  /* 4. Master DynamicsCompressorNode + Warm Room Send (desktop only) + Master Gain */
+  JuiceAudioEngine.prototype._isMobileDevice = function () {
+    try {
+      if (document.body && document.body.classList.contains("dv-native")) return true;
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "")) return true;
+    } catch (_) {}
+    return false;
+  };
+
+  JuiceAudioEngine.prototype.ensureMasteringBus = function (ctx) {
+    if (!ctx) return null;
+    if (this._bus && this._bus.ctx === ctx) return this._bus;
+    try {
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 15;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.14;
+
+      var masterGain = ctx.createGain();
+      masterGain.gain.value = this.isSfxEnabled() ? (this.getVolSfx() * this.sfxHeadroom) : 0;
+
+      comp.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      var reverb = null;
+      var reverbSend = null;
+      /* Skip real-time stereo ConvolverNode FFT on mobile/Android WebView to keep 60 FPS locked */
+      if (this.reverbWet > 0.005 && !this._isMobileDevice()) {
+        try {
+          reverb = ctx.createConvolver();
+          reverb.buffer = this._buildWarmRoomImpulse(ctx);
+          reverbSend = ctx.createGain();
+          reverbSend.gain.value = this.reverbWet;
+          reverbSend.connect(reverb);
+          reverb.connect(comp);
+        } catch (_) {
+          reverb = null;
+          reverbSend = null;
+        }
+      }
+
+      this._bus = {
+        ctx: ctx,
+        compressor: comp,
+        masterGain: masterGain,
+        reverb: reverb,
+        reverbSend: reverbSend
+      };
+      return this._bus;
+    } catch (_) {
+      return null;
+    }
+  };
+
+  JuiceAudioEngine.prototype.syncMasterGain = function (ctx, bus) {
+    if (!ctx || !bus || !bus.masterGain) return;
+    var target = this.isSfxEnabled() ? (this.getVolSfx() * this.sfxHeadroom) : 0;
+    try {
+      bus.masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.012);
+    } catch (_) {
+      bus.masterGain.gain.value = target;
+    }
+  };
+
+  /* 1. Async Preload & AudioBuffer Decoding Cache (0ms Trigger Latency) */
+  JuiceAudioEngine.prototype._decodeArrayBuffer = function (ctx, ab) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var copy = ab.slice(0);
+        var p = ctx.decodeAudioData(
+          copy,
+          function (buf) { resolve(buf); },
+          function (err) { reject(err || new Error("decodeAudioData failed")); }
+        );
+        if (p && typeof p.then === "function") p.then(resolve, reject);
+      } catch (e) {
+        reject(e);
+      }
+    });
+  };
+
+  JuiceAudioEngine.prototype.loadBuffer = function (url) {
+    var self = this;
+    if (!url) return Promise.resolve(null);
+    if (this._bufCache[url]) return Promise.resolve(this._bufCache[url]);
+    if (this._fetchFailed[url]) return Promise.resolve(null);
+    if (this._pendingLoads[url]) return this._pendingLoads[url];
+
+    if (typeof window.fetch !== "function" || String(window.location && window.location.protocol) === "file:") {
+      this._fetchFailed[url] = true;
+      return Promise.resolve(null);
+    }
+
+    var ctx = this.getAudioContext(true);
+    if (!ctx || typeof ctx.decodeAudioData !== "function") {
+      this._fetchFailed[url] = true;
+      return Promise.resolve(null);
+    }
+
+    var p = window.fetch(url)
+      .then(function (resp) {
+        if (!resp || !resp.ok) throw new Error("HTTP " + (resp ? resp.status : 0));
+        return resp.arrayBuffer();
+      })
+      .then(function (ab) {
+        return self._decodeArrayBuffer(ctx, ab);
+      })
+      .then(function (buf) {
+        if (buf) self._bufCache[url] = buf;
+        delete self._pendingLoads[url];
+        return buf || null;
+      })
+      .catch(function () {
+        self._fetchFailed[url] = true;
+        delete self._pendingLoads[url];
+        return null;
+      });
+
+    this._pendingLoads[url] = p;
+    return p;
+  };
+
+  JuiceAudioEngine.prototype._collectUrls = function (target) {
+    var self = this;
+    var urls = [];
+    var seen = {};
+    function addUrl(u) {
+      if (u && !seen[u]) {
+        seen[u] = true;
+        urls.push(u);
+      }
+    }
+    function addEvent(ev) {
+      var def = self.events[ev];
+      if (def) {
+        for (var i = 0; i < def.layers.length; i++) {
+          var l = def.layers[i];
+          if (l.urls && l.urls.length) {
+            for (var k = 0; k < l.urls.length; k++) addUrl(l.urls[k]);
+          } else {
+            addUrl(l.url);
+          }
+        }
+      } else if (self.coreUrls[ev]) {
+        addUrl(self.coreUrls[ev]);
+      }
+    }
+
+    if (!target) {
+      for (var i = 0; i < TOP_PRELOAD_EVENTS.length; i++) addEvent(TOP_PRELOAD_EVENTS[i]);
+    } else if (Array.isArray(target)) {
+      for (var j = 0; j < target.length; j++) {
+        if (typeof target[j] === "string" && (target[j].indexOf(".ogg") !== -1 || target[j].indexOf(".mp3") !== -1)) {
+          addUrl(target[j]);
+        } else {
+          addEvent(target[j]);
+        }
+      }
+    } else if (typeof target === "string") {
+      if (target.indexOf(".ogg") !== -1 || target.indexOf(".mp3") !== -1) addUrl(target);
+      else addEvent(target);
+    }
+    return urls;
+  };
+
+  JuiceAudioEngine.prototype.preload = function (target) {
+    var self = this;
+    var urls = this._collectUrls(target);
+    if (!urls.length) return Promise.resolve([]);
+
+    var idx = 0;
+    var results = new Array(urls.length);
+    var workers = [];
+    var isMob = this._isMobileDevice();
+    var concurrency = Math.min(isMob ? 2 : 4, urls.length);
+
+    function next() {
+      var myIdx = idx++;
+      if (myIdx >= urls.length) return Promise.resolve();
+      return self.loadBuffer(urls[myIdx]).then(function (buf) {
+        results[myIdx] = buf;
+        if (isMob && idx < urls.length) {
+          return new Promise(function (resolve) { setTimeout(resolve, 12); }).then(next);
+        }
+        return next();
+      });
+    }
+
+    for (var w = 0; w < concurrency; w++) workers.push(next());
+    return Promise.all(workers).then(function () { return results; });
+  };
+
+  JuiceAudioEngine.prototype.preloadTop = function () {
+    return this.preload(TOP_PRELOAD_EVENTS);
+  };
+
+  /* 3. Humanization: ±4% Pitch & ±5% Gain Randomization + Anti-Repeat Sample Selection */
+  JuiceAudioEngine.prototype.humanizePitch = function (baseRate, customJitter) {
+    var amt = typeof customJitter === "number" ? customJitter : this.pitchJitter;
+    var factor = amt > 0 ? (1 + (Math.random() * 2 - 1) * amt) : 1;
+    return Math.max(0.25, Math.min(4.0, (baseRate || 1.0) * factor));
+  };
+
+  JuiceAudioEngine.prototype.humanizeGain = function (baseGain, customJitter) {
+    var amt = typeof customJitter === "number" ? customJitter : this.gainJitter;
+    var factor = amt > 0 ? (1 + (Math.random() * 2 - 1) * amt) : 1;
+    return Math.max(0, Math.min(1.45, (baseGain == null ? 1.0 : baseGain) * factor));
+  };
+
+  JuiceAudioEngine.prototype.pickVariationUrl = function (layer, poolKey) {
+    if (layer.urls && layer.urls.length) {
+      var n = layer.urls.length;
+      if (n === 1) return layer.urls[0];
+      var last = this._lastVarIdx[poolKey];
+      var pick = Math.floor(Math.random() * n);
+      if (pick === last) {
+        pick = (pick + 1 + Math.floor(Math.random() * (n - 1))) % n;
+      }
+      this._lastVarIdx[poolKey] = pick;
+      return layer.urls[pick];
+    }
+    return layer.url;
+  };
+
+  JuiceAudioEngine.prototype._computePan = function (x, explicitPan) {
+    if (typeof explicitPan === "number" && isFinite(explicitPan)) {
+      return Math.max(-MAX_CORE_PAN, Math.min(MAX_CORE_PAN, explicitPan));
+    }
+    if (typeof x !== "number" || !isFinite(x)) return 0;
+    var norm = Math.max(0, Math.min(LOGICAL_W, x)) / LOGICAL_W;
+    return Math.max(-MAX_PAN, Math.min(MAX_PAN, (norm * 2 - 1) * MAX_PAN));
+  };
+
+  JuiceAudioEngine.prototype._playHtmlFallback = function (url, gain, rate) {
+    if (!url || !this.isSfxEnabled()) return false;
+    var vol = Math.max(0, Math.min(1, this.getVolSfx() * this.humanizeGain(gain, 0.05)));
+    if (vol <= 0.005) return false;
+    try {
+      var a = this._htmlPool[this._htmlPoolIdx];
+      if (!a) {
+        a = new Audio();
+        this._htmlPool[this._htmlPoolIdx] = a;
+      }
+      this._htmlPoolIdx = (this._htmlPoolIdx + 1) % 6;
+      if (a.getAttribute("src") !== url) a.src = url;
+      else a.currentTime = 0;
+      a.volume = vol;
+      a.playbackRate = this.humanizePitch(rate || 1, 0.04);
+      try {
+        a.preservesPitch = false;
+        a.webkitPreservesPitch = false;
+      } catch (_) {}
+      var p = a.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+      this._stats.htmlFallbacks++;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
+  JuiceAudioEngine.prototype._playBufferVoice = function (ctx, bus, buf, opts) {
+    var self = this;
+    if (!ctx || !bus || !buf || ctx.state !== "running") return false;
+    if (!opts.priority && this._activeVoices >= this.maxPolyphony) return false;
+    try {
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = this.humanizePitch(opts.rate || 1.0, opts.pitchJitter);
+
+      var densityScale = this._activeVoices > 6 ? Math.max(0.55, Math.sqrt(6 / this._activeVoices)) : 1.0;
+      var gainNode = ctx.createGain();
+      gainNode.gain.value = this.humanizeGain(opts.gain == null ? 1.0 : opts.gain, opts.gainJitter) * densityScale;
+
+      src.connect(gainNode);
+
+      var tailNode = gainNode;
+      if (opts.pan && Math.abs(opts.pan) > 0.005 && typeof ctx.createStereoPanner === "function") {
+        var panner = ctx.createStereoPanner();
+        panner.pan.value = opts.pan;
+        gainNode.connect(panner);
+        tailNode = panner;
+      }
+
+      tailNode.connect(bus.compressor);
+      if (bus.reverbSend && opts.reverb !== false) {
+        tailNode.connect(bus.reverbSend);
+      }
+
+      this._activeVoices++;
+      src.onended = function () {
+        self._activeVoices = Math.max(0, self._activeVoices - 1);
+        try { src.disconnect(); } catch (_) {}
+        try { gainNode.disconnect(); } catch (_) {}
+        if (tailNode !== gainNode) {
+          try { tailNode.disconnect(); } catch (_) {}
+        }
+      };
+
+      var when = ctx.currentTime + Math.max(0, opts.delay || 0);
+      src.start(when);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
+  JuiceAudioEngine.prototype._scheduleLayer = function (ctx, bus, buf, layer, pan, issuedAt, priority) {
+    var self = this;
+    var voiceOpts = {
+      gain: layer.gain,
+      rate: layer.rate,
+      delay: layer.delay,
+      pan: pan,
+      pitchJitter: layer.pitchJitter,
+      gainJitter: layer.gainJitter,
+      priority: priority,
+      reverb: layer.reverb
+    };
+    if (ctx.state === "running") {
+      this.syncMasterGain(ctx, bus);
+      this._playBufferVoice(ctx, bus, buf, voiceOpts);
+      return;
+    }
+    try {
+      ctx.resume().then(function () {
+        if (Date.now() - issuedAt < 1200) {
+          self.syncMasterGain(ctx, bus);
+          self._playBufferVoice(ctx, bus, buf, voiceOpts);
+        }
+      }).catch(function () {});
+    } catch (_) {}
+  };
+
+  JuiceAudioEngine.prototype._dispatchLayer = function (ctx, bus, layer, pan, issuedAt, priority) {
+    var self = this;
+    var cached = this._bufCache[layer.url];
+    if (cached) {
+      this._scheduleLayer(ctx, bus, cached, layer, pan, issuedAt, priority);
+      return;
+    }
+
+    if (this._fetchFailed[layer.url]) {
+      if ((layer.delay || 0) > 0.02) {
+        setTimeout(function () {
+          self._playHtmlFallback(layer.url, layer.gain, layer.rate);
+        }, Math.round(layer.delay * 1000));
+      } else {
+        this._playHtmlFallback(layer.url, layer.gain, layer.rate);
+      }
+      return;
+    }
+
+    this.loadBuffer(layer.url).then(function (buf) {
+      if (buf && Date.now() - issuedAt < 1200) {
+        self._scheduleLayer(ctx, self.ensureMasteringBus(ctx), buf, layer, pan, issuedAt, priority);
+      } else if (!buf && self._fetchFailed[layer.url] && Date.now() - issuedAt < 1200) {
+        self._playHtmlFallback(layer.url, layer.gain, layer.rate);
+      }
+    });
+  };
+
+  /* 2. Pitch Escalation (Major Pentatonic Scale) with Automatic Timeout Reset */
+  JuiceAudioEngine.prototype.getPentatonicRate = function (comboCount, customScale) {
+    var scale = customScale || this.pentatonicSemitones;
+    var step = Math.max(0, Math.min(scale.length - 1, (Math.floor(Number(comboCount) || 1)) - 1));
+    return Math.pow(2, scale[step] / 12);
+  };
+
+  JuiceAudioEngine.prototype.resetCombo = function () {
+    this._comboCount = 0;
+    this._comboLastAt = 0;
+    if (this._comboTimer) {
+      clearTimeout(this._comboTimer);
+      this._comboTimer = 0;
+    }
+  };
+
+  /**
+   * Public AAA Method: playCombo(comboCount, soundKey, opts)
+   * Scales playbackRate harmoniously along the Major Pentatonic scale as combos climb,
+   * automatically resetting after `this.comboResetMs` of inactivity, and auto-ducking BGM
+   * for 400ms on combo milestones (x4+).
+   */
+  JuiceAudioEngine.prototype.playCombo = function (comboCount, soundKey, opts) {
+    var self = this;
+    var now = Date.now();
+    if (this._comboLastAt && (now - this._comboLastAt > this.comboResetMs)) {
+      this._comboCount = 0;
+    }
+    var effectiveCombo = (typeof comboCount === "number" && isFinite(comboCount) && comboCount >= 1)
+      ? Math.floor(comboCount)
+      : (this._comboCount + 1);
+
+    this._comboCount = effectiveCombo;
+    this._comboLastAt = now;
+    if (this._comboTimer) clearTimeout(this._comboTimer);
+    this._comboTimer = setTimeout(function () {
+      self._comboCount = 0;
+      self._comboTimer = 0;
+    }, this.comboResetMs);
+
+    this._stats.combosPlayed++;
+    this._stats.lastComboCount = effectiveCombo;
+
+    var key = soundKey || "combo_clear";
+    var mergedOpts = Object.assign({}, opts || {}, { combo: effectiveCombo });
+
+    /* Auto-duck BGM smoothly for 400ms on high combo chains (x4+) */
+    if (effectiveCombo >= 4) {
+      var duckDepth = effectiveCombo >= 7 ? 0.36 : 0.48;
+      this.duckMusic(duckDepth, this.duckRecoveryMs, 45);
+    }
+
+    if (this.events[key]) {
+      return this.play(key, mergedOpts);
+    }
+    var rate = this.getPentatonicRate(effectiveCombo);
+    var pan = this._computePan(mergedOpts.x, mergedOpts.pan);
+    return this.playCoreSfx(key, rate, pan);
+  };
+
+  /**
+   * 4. Public AAA Method: playLayered(layers, opts)
+   * Triggers simultaneous psychoacoustic layers (e.g. Sub-Bass + Organic Foley Body + High Sparkle)
+   * routed through StereoPannerNode and the Master DynamicsCompressorNode.
+   */
+  JuiceAudioEngine.prototype.playLayered = function (layers, opts) {
+    if (!Array.isArray(layers) || !layers.length || !this.isSfxEnabled()) return false;
+    if (this.getVolSfx() <= 0.005) return false;
+
+    var options = opts || {};
+    var ctx = this.getAudioContext(true);
+    var bus = ctx ? this.ensureMasteringBus(ctx) : null;
+    if (ctx && ctx.state === "suspended") {
+      try { ctx.resume().catch(function () {}); } catch (_) {}
+    }
+    if (ctx && bus) this.syncMasterGain(ctx, bus);
+
+    if (options.autoDuck) {
+      var d = typeof options.autoDuck === "object" ? options.autoDuck : {};
+      this.duckMusic(d.factor || 0.42, d.recoveryMs || this.duckRecoveryMs, d.holdMs || 50);
+    }
+
+    var pan = this._computePan(options.x, options.pan);
+    var rateMul = (typeof options.rate === "number" && isFinite(options.rate)) ? options.rate : 1.0;
+    var gainMul = (typeof options.gain === "number" && isFinite(options.gain)) ? options.gain : 1.0;
+    var now = Date.now();
+
+    this._stats.played++;
+    this._stats.layeredPlayed++;
+    this._stats.lastEvent = options.label || "layered_sfx";
+
+    for (var i = 0; i < layers.length; i++) {
+      var item = layers[i];
+      if (!item) continue;
+      var rawKeyOrUrl = typeof item === "string" ? item : (item.url || item.key);
+      var resolvedUrl = this.coreUrls[rawKeyOrUrl] || (rawKeyOrUrl && rawKeyOrUrl.indexOf("?") === -1 && rawKeyOrUrl.indexOf("assets/") === 0 ? vUrl(rawKeyOrUrl) : rawKeyOrUrl);
+      if (item.urls && item.urls.length) {
+        resolvedUrl = this.pickVariationUrl(item, "custom:" + i);
+      }
+      if (!resolvedUrl) continue;
+
+      var layerSpec = {
+        url: resolvedUrl,
+        gain: (item.gain == null ? 0.82 : item.gain) * gainMul,
+        rate: (item.rate || 1.0) * rateMul,
+        delay: item.delay || 0,
+        pitchJitter: item.pitchJitter != null ? item.pitchJitter : item.jitter,
+        gainJitter: item.gainJitter,
+        reverb: item.reverb
+      };
+
+      if (ctx && bus) {
+        this._dispatchLayer(ctx, bus, layerSpec, pan, now, Boolean(options.priority));
+      } else {
+        this._playHtmlFallback(layerSpec.url, layerSpec.gain, layerSpec.rate);
+      }
+    }
+    return true;
+  };
+
+  JuiceAudioEngine.prototype._resolveEventLayers = function (eventName, opts) {
+    var def = this.events[eventName];
+    var intensity = (opts && typeof opts.intensity === "number" && isFinite(opts.intensity))
+      ? Math.max(0.25, Math.min(1.5, opts.intensity))
+      : 1.0;
+
+    if (!def) {
+      var coreUrl = this.coreUrls[eventName];
+      if (!coreUrl) return null;
+      return {
+        throttleMs: eventName === "ui" || eventName === "click" ? 45 : 30,
+        priority: Boolean(CORE_HIGH_PRIORITY_DUCK[eventName]),
+        autoDuck: CORE_HIGH_PRIORITY_DUCK[eventName] ? { factor: CORE_HIGH_PRIORITY_DUCK[eventName], holdMs: 60, recoveryMs: this.duckRecoveryMs } : null,
+        layers: [{ url: coreUrl, gain: 0.80 * intensity, rate: 1.0, delay: 0 }]
+      };
+    }
+
+    var now = Date.now();
+    var comboVal = (opts && opts.combo != null) ? Math.floor(Number(opts.combo) || 1) : null;
+
+    /* Automatic streak pitch escalation for rapid tactile gameplay hits */
+    if (comboVal == null && def.autoComboWindowMs) {
+      var stObj = this._eventAutoStreak[eventName] || { count: 0, lastAt: 0 };
+      stObj.count = (stObj.lastAt && (now - stObj.lastAt <= def.autoComboWindowMs)) ? (stObj.count + 1) : 1;
+      stObj.lastAt = now;
+      this._eventAutoStreak[eventName] = stObj;
+      comboVal = stObj.count;
+    }
+
+    var resolved = [];
+    if (def.type === "coin_collect") {
+      this._coinCount++;
+      if (comboVal == null) {
+        this._coinStreak = (now - this._lastCoinT < 900) ? (this._coinStreak + 1) : 1;
+        comboVal = this._coinStreak;
+      }
+      this._lastCoinT = now;
+      var coinRate = this.getPentatonicRate(comboVal, GENTLE_COIN_PENTATONIC);
+
+      for (var i = 0; i < def.layers.length; i++) {
+        var cl = def.layers[i];
+        if (cl.everyNth && (this._coinCount % cl.everyNth !== 0)) continue;
+        resolved.push({
+          url: this.pickVariationUrl(cl, eventName + ":" + i),
+          gain: cl.gain * intensity,
+          rate: i === 0 ? coinRate : (cl.rate || 1.0),
+          delay: cl.delay || 0,
+          pitchJitter: cl.pitchJitter != null ? cl.pitchJitter : cl.jitter,
+          gainJitter: cl.gainJitter
+        });
+      }
+    } else {
+      var pentaRate = comboVal != null ? this.getPentatonicRate(comboVal) : 1.0;
+      for (var j = 0; j < def.layers.length; j++) {
+        var l = def.layers[j];
+        var layerRate = l.rate || 1.0;
+        if (l.climbPentatonic && comboVal != null && comboVal > 1) {
+          layerRate *= pentaRate;
+        } else if (l.climbSemitones && comboVal != null && comboVal > 1) {
+          layerRate *= Math.pow(2, Math.min(12, comboVal - 1) / 12);
+        }
+        resolved.push({
+          url: this.pickVariationUrl(l, eventName + ":" + j),
+          gain: l.gain * intensity,
+          rate: layerRate,
+          delay: l.delay || 0,
+          pitchJitter: l.pitchJitter != null ? l.pitchJitter : l.jitter,
+          gainJitter: l.gainJitter
+        });
+      }
+    }
+
+    return {
+      throttleMs: def.throttleMs || 0,
+      priority: Boolean(def.priority),
+      autoDuck: def.autoDuck || def.duckMusic || (comboVal != null && comboVal >= 5 ? { factor: 0.48, holdMs: 40, recoveryMs: this.duckRecoveryMs } : null),
+      layers: resolved
+    };
+  };
+
+  /* Public: play(eventName, opts) */
+  JuiceAudioEngine.prototype.play = function (eventName, opts) {
+    if (!eventName || !this.isSfxEnabled()) return false;
+    if (this.getVolSfx() <= 0.005) return false;
+
+    var spec = this._resolveEventLayers(eventName, opts);
+    if (!spec || !spec.layers.length) return false;
+
+    var now = Date.now();
+    if (spec.throttleMs > 0 && this._lastEventT[eventName] && (now - this._lastEventT[eventName] < spec.throttleMs)) {
+      this._stats.throttled++;
+      return false;
+    }
+    this._lastEventT[eventName] = now;
+
+    var ctx = this.getAudioContext(true);
+    var bus = ctx ? this.ensureMasteringBus(ctx) : null;
+    if (ctx && ctx.state === "suspended") {
+      try { ctx.resume().catch(function () {}); } catch (_) {}
+    }
+    if (ctx && bus) this.syncMasterGain(ctx, bus);
+
+    if (spec.autoDuck) {
+      this.duckMusic(
+        spec.autoDuck.factor || 0.40,
+        spec.autoDuck.recoveryMs || spec.autoDuck.ms || this.duckRecoveryMs,
+        spec.autoDuck.holdMs != null ? spec.autoDuck.holdMs : 55
+      );
+    }
+
+    var pan = this._computePan(opts && opts.x, opts && opts.pan);
+    this._stats.played++;
+    if (spec.layers.length > 1) this._stats.layeredPlayed++;
+    this._stats.lastEvent = eventName;
+    this._stats.byEvent[eventName] = (this._stats.byEvent[eventName] || 0) + 1;
+
+    for (var i = 0; i < spec.layers.length; i++) {
+      if (ctx && bus) {
+        this._dispatchLayer(ctx, bus, spec.layers[i], pan, now, spec.priority);
+      } else {
+        this._playHtmlFallback(spec.layers[i].url, spec.layers[i].gain, spec.layers[i].rate);
+      }
+    }
+    return true;
+  };
+
+  /* Public: playCoreSfx(key, rate, pan) for host index.html bridge */
+  JuiceAudioEngine.prototype.playCoreSfx = function (key, rate, pan) {
+    if (!key || !this.isSfxEnabled()) return false;
+    if (this.getVolSfx() <= 0.005) return false;
+
+    var url = this.coreUrls[key];
+    if (!url) {
+      if (this.events[key]) return this.play(key, { pan: pan });
+      return false;
+    }
+
+    var now = Date.now();
+    var minGap = (key === "click" || key === "ui" || key === "land_pop") ? 45 : 26;
+    var tKey = "core:" + key;
+    if (this._lastEventT[tKey] && (now - this._lastEventT[tKey] < minGap)) {
+      this._stats.throttled++;
+      return false;
+    }
+    this._lastEventT[tKey] = now;
+
+    var safeRate = (typeof rate === "number" && isFinite(rate)) ? Math.max(0.25, Math.min(4.0, rate)) : 1.0;
+    var safePan = this._computePan(null, pan);
+
+    if (CORE_HIGH_PRIORITY_DUCK[key]) {
+      this.duckMusic(CORE_HIGH_PRIORITY_DUCK[key], this.duckRecoveryMs, 60);
+    }
+
+    this._stats.played++;
+    this._stats.lastEvent = key;
+    this._stats.byEvent[key] = (this._stats.byEvent[key] || 0) + 1;
+
+    var ctx = this.getAudioContext(true);
+    var bus = ctx ? this.ensureMasteringBus(ctx) : null;
+    if (ctx && ctx.state === "suspended") {
+      try { ctx.resume().catch(function () {}); } catch (_) {}
+    }
+    if (ctx && bus) this.syncMasterGain(ctx, bus);
+
+    if (!this._bufCache[url]) {
+      try {
+        if (typeof ASSET !== "undefined" && ASSET && ASSET.sfxBuf && ASSET.sfxBuf[key]) {
+          this._bufCache[url] = ASSET.sfxBuf[key];
+        }
+      } catch (_) {}
+    }
+
+    var isVoiceOrFanfare = (key === "win" || key === "winbig" || key === "sweetry_win" || key === "sweetry_hype" || key === "sweetry_boot_logo");
+    var layer = {
+      url: url,
+      gain: 0.80,
+      rate: safeRate,
+      delay: 0,
+      pitchJitter: isVoiceOrFanfare ? 0.008 : this.pitchJitter,
+      gainJitter: isVoiceOrFanfare ? 0.02 : this.gainJitter
+    };
+
+    if (ctx && bus) {
+      this._dispatchLayer(ctx, bus, layer, safePan, now, isVoiceOrFanfare);
+      return true;
+    }
+    return this._playHtmlFallback(url, layer.gain, safeRate);
+  };
+
+  /* Gesture unlock & warm buffer preload */
+  JuiceAudioEngine.prototype.unlock = function () {
+    var self = this;
+    this._unlocked = true;
+    var ctx = this.getAudioContext(true);
+    if (ctx) {
+      var bus = this.ensureMasteringBus(ctx);
+      this.syncMasterGain(ctx, bus);
+      if (ctx.state === "suspended") {
+        try {
+          return ctx.resume().then(function () {
+            self._warmPreload();
+            return true;
+          }).catch(function () {
+            self._warmPreload();
+            return false;
+          });
+        } catch (_) {}
+      }
+    }
+    this._warmPreload();
+    return Promise.resolve(Boolean(ctx));
+  };
+
+  JuiceAudioEngine.prototype._warmPreload = function () {
+    if (this._preloadedWarm) return;
+    this._preloadedWarm = true;
+    try { this.preloadTop(); } catch (_) {}
+  };
+
+  /* ==========================================================================
+   * 5. Dynamic Per-Mode Music & Smooth 400ms Auto-Ducking Engine
+   * ========================================================================== */
+  JuiceAudioEngine.prototype._applyCurrentDuckToOutputs = function () {
+    if (this._curMusicAudio && this.isMusicEnabled()) {
+      try {
+        this._curMusicAudio.volume = this._targetMusicVolume();
+      } catch (_) {}
+    }
+    /* Synchronize 400ms auto-ducking with host index.html BGM when outside arcade modes */
+    if (!this._curMode && typeof window.__dvSetMusicDuck === "function") {
+      try { window.__dvSetMusicDuck(this._musicDuck); } catch (_) {}
+    }
+  };
+
+  /**
+   * Public AAA Method: duckMusic(factor, recoveryMs, holdMs)
+   * Smoothly lowers BGM volume in ~28ms when high-priority SFX fire and smoothly
+   * restores BGM volume back to 1.0 over `recoveryMs` (default 400ms).
+   */
+  JuiceAudioEngine.prototype.duckMusic = function (factor, recoveryMs, holdMs) {
+    var self = this;
+    if (!this.isMusicEnabled()) return false;
+    var targetDuck = Math.max(0.15, Math.min(0.95, typeof factor === "number" ? factor : 0.38));
+    var recMs = Math.max(120, typeof recoveryMs === "number" ? recoveryMs : this.duckRecoveryMs);
+    var hMs = Math.max(0, typeof holdMs === "number" ? holdMs : 45);
+
+    if (targetDuck > this._musicDuck && this._duckHoldTimer) {
+      return true; // Already ducked deeper
+    }
+
+    this._stats.autoDucks++;
+    if (this._duckHoldTimer) {
+      clearTimeout(this._duckHoldTimer);
+      this._duckHoldTimer = 0;
+    }
+    if (this._duckAnimRaf) {
+      cancelAnimationFrame(this._duckAnimRaf);
+      this._duckAnimRaf = 0;
+    }
+
+    if (document.hidden) {
+      this._musicDuck = 1.0;
+      return false;
+    }
+
+    var startDuck = this._musicDuck;
+    var attackStart = performance.now();
+    var attackMs = 28;
+
+    function stepAttack(now) {
+      var k = Math.min(1, (now - attackStart) / attackMs);
+      self._musicDuck = startDuck + (targetDuck - startDuck) * k;
+      self._applyCurrentDuckToOutputs();
+      if (k < 1) {
+        self._duckAnimRaf = requestAnimationFrame(stepAttack);
+      } else {
+        self._duckAnimRaf = 0;
+        self._duckHoldTimer = setTimeout(function () {
+          self._duckHoldTimer = 0;
+          var recStart = performance.now();
+          var fromDuck = self._musicDuck;
+          function stepRecovery(tNow) {
+            var p = Math.min(1, (tNow - recStart) / recMs);
+            /* Smooth ease-out curve back to full volume in 400ms */
+            var eased = 1 - Math.pow(1 - p, 2.2);
+            self._musicDuck = fromDuck + (1.0 - fromDuck) * eased;
+            self._applyCurrentDuckToOutputs();
+            if (p < 1) {
+              self._duckAnimRaf = requestAnimationFrame(stepRecovery);
+            } else {
+              self._musicDuck = 1.0;
+              self._duckAnimRaf = 0;
+              self._applyCurrentDuckToOutputs();
+            }
+          }
+          self._duckAnimRaf = requestAnimationFrame(stepRecovery);
+        }, hMs);
+      }
+    }
+
+    this._duckAnimRaf = requestAnimationFrame(stepAttack);
+    return true;
+  };
+
+  JuiceAudioEngine.prototype._stepFades = function () {
+    var self = this;
+    var now = performance.now();
+    var nextList = [];
+    for (var i = 0; i < this._fadeList.length; i++) {
+      var f = this._fadeList[i];
+      var t = Math.min(1, (now - f.t0) / f.ms);
+      try {
+        f.el.volume = Math.max(0, Math.min(1, f.v0 + (f.v1 - f.v0) * t));
+      } catch (_) {}
+      if (t >= 1) {
+        if (f.done) {
+          try { f.done(); } catch (_) {}
+        }
+      } else {
+        nextList.push(f);
+      }
+    }
+    this._fadeList = nextList;
+    this._fadeRaf = this._fadeList.length && !document.hidden
+      ? requestAnimationFrame(function () { self._stepFades(); })
+      : 0;
+  };
+
+  JuiceAudioEngine.prototype._fadeAudio = function (el, targetVol, ms, done) {
+    var self = this;
+    if (!el) {
+      if (done) done();
+      return;
+    }
+    var v1 = Math.max(0, Math.min(1, targetVol));
+    if (document.hidden) {
+      try { el.volume = v1; } catch (_) {}
+      if (done) { try { done(); } catch (_) {} }
+      return;
+    }
+    var filtered = [];
+    for (var i = 0; i < this._fadeList.length; i++) {
+      if (this._fadeList[i].el !== el) filtered.push(this._fadeList[i]);
+    }
+    this._fadeList = filtered;
+    this._fadeList.push({
+      el: el,
+      v0: typeof el.volume === "number" ? el.volume : 0,
+      v1: v1,
+      ms: Math.max(40, ms || 300),
+      t0: performance.now(),
+      done: done || null
+    });
+    if (!this._fadeRaf) {
+      this._fadeRaf = requestAnimationFrame(function () { self._stepFades(); });
+    }
+  };
+
+  JuiceAudioEngine.prototype._getOrCreateMusicEl = function (modeId) {
+    var src = resolveModeMusicSrc(modeId);
+    if (!src) return null;
+    var cacheKey = modeId + "::" + src;
+    if (this._musicEl[cacheKey]) return this._musicEl[cacheKey];
+    try {
+      var a = new Audio();
+      a.loop = true;
+      a.preload = "auto";
+      a.src = src;
+      a.volume = 0;
+      this._musicEl[cacheKey] = a;
+      return a;
+    } catch (_) {
+      return null;
+    }
+  };
+
+  JuiceAudioEngine.prototype._targetMusicVolume = function () {
+    if (!this.isMusicEnabled()) return 0;
+    return Math.max(0, Math.min(1, this.getVolMusic() * this.musicHeadroom * this._musicDuck));
+  };
+
+  JuiceAudioEngine.prototype.refreshMusicVolume = function () {
+    if (!this._curMusicAudio) return;
+    var tv = this._targetMusicVolume();
+    if (tv <= 0.001) {
+      try { this._curMusicAudio.pause(); } catch (_) {}
+    } else {
+      if (this._curMusicAudio.paused && this._curMode && this.isMusicEnabled()) {
+        try {
+          var pr = this._curMusicAudio.play();
+          if (pr && typeof pr.catch === "function") pr.catch(function () {});
+        } catch (_) {}
+      }
+      this._fadeAudio(this._curMusicAudio, tv, 140);
+    }
+  };
+
+  JuiceAudioEngine.prototype.syncVolumes = function () {
+    if (this._bus && this._bus.masterGain && this._bus.ctx) {
+      try {
+        var g = this.isSfxEnabled() ? (this.getVolSfx() * this.sfxHeadroom) : 0;
+        this._bus.masterGain.gain.setValueAtTime(g, this._bus.ctx.currentTime || 0);
+      } catch (_) {}
+    }
+    this.refreshMusicVolume();
+  };
+
+  JuiceAudioEngine.prototype.startMusic = function (modeId) {
+    var src = resolveModeMusicSrc(modeId);
+    if (!src) return false;
+
+    if (MODE_EVENT_BANKS[modeId]) {
+      try { this.preload(MODE_EVENT_BANKS[modeId]); } catch (_) {}
+    }
+
+    if (!this._curMode) {
+      this._hostMusicPaused = true;
+      try {
+        if (typeof window.stopMusic === "function") window.stopMusic();
+      } catch (_) {}
+    }
+
+    this._curMode = modeId;
+    if (!this.isMusicEnabled()) return false;
+
+    var nextEl = this._getOrCreateMusicEl(modeId);
+    if (!nextEl) return false;
+
+    if (this._curMusicAudio === nextEl) {
+      if (nextEl.paused) {
+        try {
+          var rp = nextEl.play();
+          if (rp && typeof rp.catch === "function") rp.catch(function () {});
+        } catch (_) {}
+      }
+      this._fadeAudio(nextEl, this._targetMusicVolume(), 240);
+      return true;
+    }
+
+    var prevEl = this._curMusicAudio;
+    if (prevEl) {
+      this._fadeAudio(prevEl, 0, 340, function () {
+        try { prevEl.pause(); } catch (_) {}
+      });
+    }
+
+    this._curMusicAudio = nextEl;
+    this._musicDuck = 1.0;
+    try {
+      nextEl.currentTime = 0;
+      nextEl.volume = 0;
+      var p = nextEl.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    } catch (_) {}
+    this._fadeAudio(nextEl, this._targetMusicVolume(), 480);
+    return true;
+  };
+
+  JuiceAudioEngine.prototype.stopMusic = function (restoreHost) {
+    var self = this;
+    if (this._duckHoldTimer) {
+      clearTimeout(this._duckHoldTimer);
+      this._duckHoldTimer = 0;
+    }
+    if (this._duckAnimRaf) {
+      cancelAnimationFrame(this._duckAnimRaf);
+      this._duckAnimRaf = 0;
+    }
+    this._musicDuck = 1.0;
+    this._curMode = null;
+
+    var old = this._curMusicAudio;
+    this._curMusicAudio = null;
+    if (old) {
+      this._fadeAudio(old, 0, 300, function () {
+        try { old.pause(); } catch (_) {}
+      });
+    }
+
+    var shouldRestore = restoreHost !== false && this._hostMusicPaused;
+    this._hostMusicPaused = false;
+    if (shouldRestore) {
+      setTimeout(function () {
+        if (self._curMode) return;
+        try {
+          if (typeof window.startMusic === "function" && self.isMusicEnabled()) {
+            window.startMusic();
+          }
+        } catch (_) {}
+      }, 220);
+    }
+  };
+
+  JuiceAudioEngine.prototype.handleAppSilence = function (paused) {
+    if (paused) {
+      if (this._fadeRaf) {
+        cancelAnimationFrame(this._fadeRaf);
+        this._fadeRaf = 0;
+      }
+      if (this._duckAnimRaf) {
+        cancelAnimationFrame(this._duckAnimRaf);
+        this._duckAnimRaf = 0;
+      }
+      if (this._curMusicAudio) {
+        try { this._curMusicAudio.pause(); } catch (_) {}
+      }
+    } else if (this._curMode && this.isMusicEnabled()) {
+      this.refreshMusicVolume();
+    }
+  };
+
+  JuiceAudioEngine.prototype.getStats = function () {
+    var ctx = this.getAudioContext(false);
+    return {
+      engine: "JuiceAudioEngine",
+      version: ASSET_VER,
+      unlocked: this._unlocked,
+      contextState: ctx ? ctx.state : "none",
+      usesOscillators: 0,
+      pitchJitterPct: Math.round(this.pitchJitter * 100),
+      gainJitterPct: Math.round(this.gainJitter * 100),
+      duckRecoveryMs: this.duckRecoveryMs,
+      pentatonicSteps: this.pentatonicSemitones.slice(),
+      comboStreak: this._comboCount,
+      musicDuckFactor: Number(this._musicDuck.toFixed(3)),
+      buffersCached: Object.keys(this._bufCache).length,
+      buffersPending: Object.keys(this._pendingLoads).length,
+      musicMode: this._curMode,
+      musicPlaying: Boolean(this._curMusicAudio && !this._curMusicAudio.paused),
+      played: this._stats.played,
+      combosPlayed: this._stats.combosPlayed,
+      layeredPlayed: this._stats.layeredPlayed,
+      autoDucks: this._stats.autoDucks,
+      throttled: this._stats.throttled,
+      htmlFallbacks: this._stats.htmlFallbacks,
+      lastEvent: this._stats.lastEvent,
+      lastComboCount: this._stats.lastComboCount,
+      byEvent: Object.assign({}, this._stats.byEvent)
+    };
+  };
+
+  /* ==========================================================================
+   * Instantiate Singleton & Bind Lifecycle / Backwards-Compatible Facade
+   * ========================================================================== */
+  var engine = new JuiceAudioEngine();
+
+  function onFirstGesture() {
+    window.removeEventListener("pointerdown", onFirstGesture, true);
+    window.removeEventListener("touchstart", onFirstGesture, true);
+    window.removeEventListener("keydown", onFirstGesture, true);
+    engine.unlock();
+  }
+  window.addEventListener("pointerdown", onFirstGesture, true);
+  window.addEventListener("touchstart", onFirstGesture, true);
+  window.addEventListener("keydown", onFirstGesture, true);
+
+  document.addEventListener("visibilitychange", function () {
+    engine.handleAppSilence(document.hidden || window._dvSilenced);
+  });
+
+  var _prevAppPaused = window.__dvAppPaused;
+  window.__dvAppPaused = function (paused) {
+    if (typeof _prevAppPaused === "function") {
+      try { _prevAppPaused.apply(this, arguments); } catch (_) {}
+    }
+    engine.handleAppSilence(Boolean(paused) || document.hidden);
+  };
+
+  var _prevRefresh = window.f6AudioRefresh;
+  window.f6AudioRefresh = function () {
+    if (typeof _prevRefresh === "function") {
+      try { _prevRefresh.apply(this, arguments); } catch (_) {}
+    }
+    engine.refreshMusicVolume();
+  };
+
+  window.JuiceAudioEngine = JuiceAudioEngine;
+  window.juiceAudio = engine;
+
+  window.SWEETRY_AUDIO = {
+    engine: engine,
+    play: function (ev, opts) { return engine.play(ev, opts); },
+    playCombo: function (comboCount, key, opts) { return engine.playCombo(comboCount, key, opts); },
+    playLayered: function (layers, opts) { return engine.playLayered(layers, opts); },
+    playCoreSfx: function (key, rate, pan) { return engine.playCoreSfx(key, rate, pan); },
+    duckMusic: function (factor, recoveryMs, holdMs) { return engine.duckMusic(factor, recoveryMs, holdMs); },
+    resetCombo: function () { return engine.resetCombo(); },
+    startMusic: function (modeId) { return engine.startMusic(modeId); },
+    stopMusic: function (restoreHost) { return engine.stopMusic(restoreHost); },
+    syncVolumes: function () { return engine.syncVolumes(); },
+    unlock: function () { return engine.unlock(); },
+    preload: function (target) { return engine.preload(target); },
+    preloadTop: function () { return engine.preloadTop(); },
+    getStats: function () { return engine.getStats(); }
+  };
+})();

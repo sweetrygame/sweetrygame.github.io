@@ -1,0 +1,2122 @@
+/* ============================================================================
+ * Sweetry — Mode 4: Candy Factory Escape (Fuga da Fábrica de Doces)
+ * Studio AAA 60 FPS Modular Plugin (window.SWEETRY_MODES.candy_factory)
+ * Logical canvas: 540x960 | Top Arena: y=120..325 | Belts: y=360..710
+ * ============================================================================ */
+(function () {
+  "use strict";
+
+  window.SWEETRY_MODES = window.SWEETRY_MODES || {};
+
+  var LOGICAL_W = 540;
+  var LOGICAL_H = 960;
+
+  var BOMB_X = 270;
+  var BOMB_Y = 212;
+  var PEDESTAL_Y = 286;
+
+  var BELT_SPECS = [
+    { idx: 0, y: 420, dir: 1, baseSpeed: 84 },
+    { idx: 1, y: 525, dir: -1, baseSpeed: 96 },
+    { idx: 2, y: 630, dir: 1, baseSpeed: 88 }
+  ];
+
+  var BELT_X_MIN = 28;
+  var BELT_X_MAX = 512;
+  var REACH_X_MIN = 90;
+  var REACH_X_MAX = 450;
+
+  var STAGE_CFG = {
+    1: { locks: 6, time: 26, armorChance: 0.0, miniChance: 0.22, speedMult: 1.0 },
+    2: { locks: 9, time: 28, armorChance: 0.34, miniChance: 0.28, speedMult: 1.16 },
+    3: { locks: 12, time: 30, armorChance: 0.44, miniChance: 0.33, speedMult: 1.32 }
+  };
+
+  var CANDY_COLS = ["#ff9800", "#ff3b8d", "#49e663", "#40e0ff", "#ffee58", "#b84dff"];
+  var SPARK_COLS = ["#fff59d", "#ffd54f", "#ffb300", "#ff6f00", "#ffffff"];
+  var CONFETTI_COLS = ["#ffd54f", "#ff4081", "#40e0ff", "#69f0ae", "#ff9100", "#ffffff"];
+
+  var COPY = {
+    pt: {
+      name: "🏭 Fuga da Fábrica de Doces",
+      desc: "Toque nas Válvulas Douradas nas esteiras para destravar o cofre-bomba gigante antes que o pavio acabe! Evite as mini-bombas!",
+      hudHint: "TOQUE NAS VÁLVULAS DOURADAS • EVITE MINI-BOMBAS!",
+      defuseTag: "DESARMAR",
+      wrenchTag: "CHAVE ×2",
+      locksLabel: "TRAVAS",
+      fuseLabel: "PAVIO",
+      frozenLabel: "CONGELADO",
+      streakLabel: "SEQUÊNCIA",
+      wrenchSpawn: "🔧 CHAVE DOURADA NA ESTEIRA!",
+      wrenchTrigger: "🔧 -2 TRAVAS • +2.5s PAVIO!",
+      armorCrack: "🛡️ RACHADO!",
+      bombHit: "💥 -2.5s!",
+      plusFuse: "+1.2s",
+      lockSnap: "🔓 -1 TRAVA!",
+      boostMaster: "🔧 CHAVE SUPREMA!",
+      boostFreeze: "❄️ ESTEIRA CONGELADA 5s!",
+      boostFree: "⚡ DESARME GRÁTIS +5s!",
+      reviveMsg: "⚡ PAVIO ESTENDIDO +12s!",
+      win: "BOMBA DESARMADA!",
+      lose: "O PAVIO ACABOU! 💥"
+    },
+    en: {
+      name: "🏭 Candy Factory Escape",
+      desc: "Tap Golden Valves on the moving conveyor belts to snap every brass lock on the giant candy bomb before the fuse burns out!",
+      hudHint: "TAP GOLDEN VALVES • AVOID MINI-BOMBS!",
+      defuseTag: "DEFUSE",
+      wrenchTag: "WRENCH ×2",
+      locksLabel: "LOCKS",
+      fuseLabel: "FUSE",
+      frozenLabel: "FROZEN",
+      streakLabel: "STREAK",
+      wrenchSpawn: "🔧 GOLDEN WRENCH DEPLOYED!",
+      wrenchTrigger: "🔧 -2 LOCKS • +2.5s FUSE!",
+      armorCrack: "🛡️ CRACKED!",
+      bombHit: "💥 -2.5s!",
+      plusFuse: "+1.2s",
+      lockSnap: "🔓 -1 LOCK!",
+      boostMaster: "🔧 MASTER WRENCH!",
+      boostFreeze: "❄️ BELTS FROZEN 5s!",
+      boostFree: "⚡ FREE DEFUSE +5s!",
+      reviveMsg: "⚡ FUSE EXTENDED +12s!",
+      win: "BOMB DEFUSED!",
+      lose: "FUSE BURNED OUT! 💥"
+    }
+  };
+
+  var _activeState = null;
+  var _lastCtxApi = null;
+  var _nextItemId = 1;
+
+  function langOf(ctxApi) {
+    try {
+      var l = ctxApi && typeof ctxApi.getLang === "function" ? String(ctxApi.getLang() || "") : "pt";
+      return l.toLowerCase().indexOf("en") === 0 ? "en" : "pt";
+    } catch (_) {
+      return "pt";
+    }
+  }
+
+  function txt(ctxApi, key) {
+    var l = langOf(ctxApi);
+    return (COPY[l] && COPY[l][key]) || COPY.pt[key] || key;
+  }
+
+  function rnd(ctxApi) {
+    return ctxApi && typeof ctxApi.rand === "function" ? ctxApi.rand() : Math.random();
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  function imgReady(im) {
+    return !!(im && im.complete && im.naturalWidth > 0);
+  }
+
+  function audioPlay(ctxApi, evt, fallbackSfx, opts) {
+    if (ctxApi && ctxApi.audio && typeof ctxApi.audio.play === "function") {
+      ctxApi.audio.play(evt, opts || {});
+      return;
+    }
+    if (ctxApi && typeof ctxApi.playSfx === "function" && fallbackSfx) {
+      ctxApi.playSfx(fallbackSfx);
+    }
+  }
+
+  function shake(ctxApi, amt) {
+    if (ctxApi && typeof ctxApi.addShake === "function") ctxApi.addShake(amt);
+  }
+
+  function banner(ctxApi, msg, col, dur) {
+    if (ctxApi && typeof ctxApi.showBanner === "function") ctxApi.showBanner(msg, col, dur);
+  }
+
+  function floatText(ctxApi, x, y, msg, col, size) {
+    if (ctxApi && typeof ctxApi.addFloat === "function") ctxApi.addFloat(x, y, msg, col, size);
+  }
+
+  function burst(ctxApi, x, y, count, cols, sMin, sMax, g, rMin, rMax, life, kind) {
+    if (ctxApi && typeof ctxApi.spawnBurst === "function") {
+      ctxApi.spawnBurst(x, y, count, cols, sMin, sMax, g, rMin, rMax, life, kind);
+    }
+  }
+
+  function hitStop(ctxApi, d, ms) {
+    if (ctxApi && typeof ctxApi.triggerHitStop === "function") {
+      ctxApi.triggerHitStop(ms);
+    } else if (d) {
+      d.hitStopT = Math.max(d.hitStopT, ms / 1000);
+    }
+  }
+
+  function zoomPulse(ctxApi, scale, dur, cx, cy) {
+    if (ctxApi && typeof ctxApi.triggerZoomPulse === "function") {
+      ctxApi.triggerZoomPulse(scale, dur, cx, cy);
+    }
+  }
+
+  function screenFlash(ctxApi, col, alpha, dur) {
+    if (ctxApi && typeof ctxApi.triggerScreenFlash === "function") {
+      ctxApi.triggerScreenFlash(col, alpha, dur);
+    }
+  }
+
+  function setVignette(ctxApi, col, alpha) {
+    if (ctxApi && typeof ctxApi.setVignette === "function") {
+      ctxApi.setVignette(col, alpha);
+    }
+  }
+
+  function shockwave(ctxApi, d, x, y, maxR, col, width) {
+    if (ctxApi && typeof ctxApi.spawnShockwave === "function") {
+      ctxApi.spawnShockwave(x, y, maxR, col, width);
+    }
+    if (d && d.shockwaves) {
+      d.shockwaves.push({
+        x: x,
+        y: y,
+        r: 14,
+        maxR: maxR || 190,
+        lw: width || 7,
+        col: col || "#ffd54f",
+        life: 0.48,
+        maxLife: 0.48
+      });
+    }
+  }
+
+  function flyingCoins(ctxApi, x0, y0, count) {
+    if (ctxApi && typeof ctxApi.spawnFlyingCoins === "function") {
+      ctxApi.spawnFlyingCoins(x0, y0, count);
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r, ctxApi) {
+    if (ctxApi && typeof ctxApi.roundRectPath === "function") {
+      ctxApi.roundRectPath(ctx, x, y, w, h, r);
+      return;
+    }
+    var rr = Math.min(r || 0, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function pill(ctx, x, y, w, h, fill, stroke, lw, r, ctxApi) {
+    if (ctxApi && typeof ctxApi.drawPill === "function") {
+      ctxApi.drawPill(ctx, x, y, w, h, fill, stroke, lw, r);
+      return;
+    }
+    roundRect(ctx, x, y, w, h, r == null ? 14 : r, null);
+    if (fill && fill !== "transparent") {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke && stroke !== "transparent" && lw > 0) {
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+  }
+
+  function drawCoverBg(ctx, im, w, h) {
+    if (!imgReady(im)) return false;
+    var iw = im.naturalWidth;
+    var ih = im.naturalHeight;
+    var sc = Math.max(w / iw, h / ih);
+    var sw = w / sc;
+    var sh = h / sc;
+    var sx = (iw - sw) * 0.5;
+    var sy = (ih - sh) * 0.5;
+    ctx.drawImage(im, sx, sy, sw, sh, 0, 0, w, h);
+    return true;
+  }
+
+  function buildLockNodes(totalLocks) {
+    var locks = [];
+    for (var i = 0; i < totalLocks; i++) {
+      var u = totalLocks === 1 ? 0.5 : i / (totalLocks - 1);
+      var ang = Math.PI * 0.14 + u * Math.PI * 0.72;
+      var rx = 104;
+      var ry = 74;
+      var lx = BOMB_X + Math.cos(ang) * rx;
+      var ly = BOMB_Y + 6 + Math.sin(ang) * ry;
+      locks.push({
+        idx: i,
+        x: lx,
+        y: ly,
+        broken: false,
+        snapT: 0
+      });
+    }
+    return locks;
+  }
+
+  function nextUnbrokenLock(d) {
+    for (var i = 0; i < d.locks.length; i++) {
+      if (!d.locks[i].broken) return d.locks[i];
+    }
+    return null;
+  }
+
+  function makeBeltItem(d, beltIdx, x, kind, ctxApi, forceHp) {
+    var cfg = STAGE_CFG[d.stage] || STAGE_CFG[1];
+    var belt = d.belts[beltIdx];
+    var hp = 1;
+    var r = 25;
+    if (kind === "valve") {
+      hp = forceHp != null ? forceHp : (rnd(ctxApi) < cfg.armorChance ? 2 : 1);
+      r = 31;
+    } else if (kind === "minibomb") {
+      r = 27;
+    } else if (kind === "wrench") {
+      r = 32;
+    } else {
+      r = 24;
+    }
+    return {
+      id: _nextItemId++,
+      belt: beltIdx,
+      kind: kind,
+      x: x,
+      y: belt.y,
+      r: r,
+      hp: hp,
+      maxHp: hp,
+      candyIdx: Math.floor(rnd(ctxApi) * 6),
+      rot: rnd(ctxApi) * Math.PI * 2,
+      vrot: (kind === "valve" ? 1.8 : 0.7) * belt.dir,
+      bobPhase: rnd(ctxApi) * Math.PI * 2,
+      hitFlashT: 0,
+      popT: 0.25
+    };
+  }
+
+  function countReachableValves(d) {
+    var n = 0;
+    for (var i = 0; i < d.items.length; i++) {
+      var it = d.items[i];
+      if (it.kind === "valve" && it.x >= REACH_X_MIN && it.x <= REACH_X_MAX) {
+        n++;
+      }
+    }
+    return n;
+  }
+
+  function minBeltSpacingOk(d, beltIdx, x, minDist, ignoreItem) {
+    for (var i = 0; i < d.items.length; i++) {
+      var it = d.items[i];
+      if (it === ignoreItem || it.belt !== beltIdx) continue;
+      if (Math.abs(it.x - x) < minDist) return false;
+    }
+    return true;
+  }
+
+  function pickNextKind(d, ctxApi) {
+    var cfg = STAGE_CFG[d.stage] || STAGE_CFG[1];
+    var reachValves = countReachableValves(d);
+    if (reachValves < 2) return "valve";
+    var roll = rnd(ctxApi);
+    if (roll < 0.36) return "valve";
+    if (roll < 0.36 + cfg.miniChance) return "minibomb";
+    return "candy";
+  }
+
+  function ensureReachableValves(d, ctxApi) {
+    if (d.finishing || d.ended || d.locksLeft <= 0) return;
+    var targetMin = d.locksLeft <= 1 ? 1 : 2;
+    var reachCount = countReachableValves(d);
+    if (reachCount >= targetMin) return;
+
+    /* First try promoting an existing candy inside x=105..435 far from minibombs */
+    var candidates = [];
+    for (var i = 0; i < d.items.length; i++) {
+      var it = d.items[i];
+      if (it.kind === "candy" && it.x >= 105 && it.x <= 435) {
+        var nearHazard = false;
+        for (var j = 0; j < d.items.length; j++) {
+          var nb = d.items[j];
+          if (nb.belt === it.belt && nb.kind === "minibomb" && Math.abs(nb.x - it.x) < 74) {
+            nearHazard = true;
+            break;
+          }
+        }
+        if (!nearHazard) candidates.push(it);
+      }
+    }
+
+    while (reachCount < targetMin && candidates.length > 0) {
+      var pickIdx = Math.floor(rnd(ctxApi) * candidates.length);
+      var cand = candidates.splice(pickIdx, 1)[0];
+      var cfg = STAGE_CFG[d.stage] || STAGE_CFG[1];
+      cand.kind = "valve";
+      cand.r = 31;
+      cand.hp = reachCount === 0 ? 1 : (rnd(ctxApi) < cfg.armorChance ? 2 : 1);
+      cand.maxHp = cand.hp;
+      cand.vrot = 1.8 * d.belts[cand.belt].dir;
+      cand.popT = 0.28;
+      reachCount++;
+    }
+
+    /* Fallback: insert a fresh valve into a clear spot inside REACH_X_MIN..REACH_X_MAX */
+    var attempts = 0;
+    while (reachCount < targetMin && attempts < 12) {
+      attempts++;
+      var bIdx = attempts % 3;
+      var rx = 120 + rnd(ctxApi) * 300;
+      if (minBeltSpacingOk(d, bIdx, rx, 76, null)) {
+        var fresh = makeBeltItem(d, bIdx, rx, "valve", ctxApi, reachCount === 0 ? 1 : null);
+        d.items.push(fresh);
+        reachCount++;
+      }
+    }
+  }
+
+  function spawnWrenchCrate(d, ctxApi) {
+    /* Prefer replacing a candy inside x=130..410 on belt 1 (center), or inserting cleanly */
+    for (var i = 0; i < d.items.length; i++) {
+      var it = d.items[i];
+      if (it.kind === "candy" && it.x >= 130 && it.x <= 410) {
+        it.kind = "wrench";
+        it.r = 32;
+        it.hp = 1;
+        it.maxHp = 1;
+        it.popT = 0.35;
+        burst(ctxApi, it.x, it.y, 16, SPARK_COLS, 60, 190, 60, 3, 7, 0.45, "star");
+        banner(ctxApi, txt(ctxApi, "wrenchSpawn"), "#ffd54f", 1.15);
+        return;
+      }
+    }
+    var bIdx = 1;
+    var wx = 270;
+    for (var k = 0; k < 6; k++) {
+      var tx = 140 + k * 52;
+      if (minBeltSpacingOk(d, bIdx, tx, 68, null)) {
+        wx = tx;
+        break;
+      }
+    }
+    d.items.push(makeBeltItem(d, bIdx, wx, "wrench", ctxApi, 1));
+    burst(ctxApi, wx, d.belts[bIdx].y, 16, SPARK_COLS, 60, 190, 60, 3, 7, 0.45, "star");
+    banner(ctxApi, txt(ctxApi, "wrenchSpawn"), "#ffd54f", 1.15);
+  }
+
+  function snapLocks(d, count, srcX, srcY, ctxApi, isWrench) {
+    var snapped = 0;
+    for (var n = 0; n < count; n++) {
+      if (d.locksLeft <= 0) break;
+      d.locksLeft = Math.max(0, d.locksLeft - 1);
+      var lockNode = nextUnbrokenLock(d);
+      var tx = BOMB_X;
+      var ty = BOMB_Y;
+      if (lockNode) {
+        lockNode.broken = true;
+        lockNode.snapT = 0.45;
+        tx = lockNode.x;
+        ty = lockNode.y;
+      }
+      snapped++;
+
+      var midX = (srcX + tx) * 0.5 + (srcX < BOMB_X ? -42 : 42);
+      var midY = Math.min(srcY, ty) - 48;
+      d.bolts.push({
+        sx: srcX,
+        sy: srcY,
+        cx: midX,
+        cy: midY,
+        tx: tx,
+        ty: ty,
+        x: srcX,
+        y: srcY,
+        t: 0,
+        dur: 0.16 + n * 0.04,
+        rot: 0,
+        isWrench: !!isWrench
+      });
+
+      /* Brass lock shatter shards */
+      for (var s = 0; s < 10; s++) {
+        var ang = rnd(ctxApi) * Math.PI * 2;
+        var spd = 70 + rnd(ctxApi) * 190;
+        d.shards.push({
+          x: tx,
+          y: ty,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 65,
+          size: 4 + rnd(ctxApi) * 6,
+          rot: rnd(ctxApi) * Math.PI * 2,
+          vrot: (rnd(ctxApi) - 0.5) * 14,
+          col: s % 2 === 0 ? "#ffd54f" : "#ff8f00",
+          life: 0.55 + rnd(ctxApi) * 0.35,
+          maxLife: 0.9
+        });
+      }
+    }
+
+    if (snapped > 0) {
+      d.bombHitT = 0.22;
+      d.bombWobble = 0.85;
+      d.bombVelX += (rnd(ctxApi) < 0.5 ? -1 : 1) * 4.5;
+      d.bombVelY -= 5.0;
+      d.pandiBob = 0.32;
+      d.melBob = 0.32;
+      if (window.SWEETRY_MASCOT && window.SWEETRY_MASCOT.triggerBurst) {
+        var rKind = d.streak >= 3 ? "combo" : "hit";
+        window.SWEETRY_MASCOT.triggerBurst("factory_pandi", rKind, d.t, 0);
+        window.SWEETRY_MASCOT.triggerBurst("factory_mel", rKind, d.t, 0.09);
+      }
+    }
+    return snapped;
+  }
+
+  function clearMiniBombs(d, ctxApi) {
+    var cleared = 0;
+    for (var i = d.items.length - 1; i >= 0; i--) {
+      var it = d.items[i];
+      if (it.kind === "minibomb") {
+        cleared++;
+        burst(ctxApi, it.x, it.y, 16, SPARK_COLS, 70, 230, 90, 3, 7, 0.45, "star");
+        shockwave(ctxApi, d, it.x, it.y, 110, "#ffd54f", 6);
+        d.items.splice(i, 1);
+      }
+    }
+    return cleared;
+  }
+
+  function triggerFinisher(d, ctxApi) {
+    if (d.finishing || d.ended) return;
+    d.finishing = true;
+    d.finisherT = 0;
+    d.slowMoT = 1.15;
+    d.flashT = 0.45;
+    if (window.SWEETRY_MASCOT && window.SWEETRY_MASCOT.triggerBurst) {
+      window.SWEETRY_MASCOT.triggerBurst("factory_pandi", "cheer", d.t, 0);
+      window.SWEETRY_MASCOT.triggerBurst("factory_mel", "cheer", d.t, 0.11);
+    }
+    clearMiniBombs(d, ctxApi);
+
+    audioPlay(ctxApi, "factory_win", "winbig", { x: BOMB_X, combo: d.maxCombo, intensity: 1.0 });
+    shake(ctxApi, 18);
+    screenFlash(ctxApi, "#fff3c4", 0.38, 0.32);
+    zoomPulse(ctxApi, 1.08, 0.42, BOMB_X, BOMB_Y);
+    setVignette(ctxApi, null, 0);
+    banner(ctxApi, txt(ctxApi, "win"), "#69f0ae", 2.2);
+
+    shockwave(ctxApi, d, BOMB_X, BOMB_Y, 340, "#ffffff", 14);
+    shockwave(ctxApi, d, BOMB_X, BOMB_Y, 280, "#ffd54f", 10);
+    shockwave(ctxApi, d, BOMB_X, BOMB_Y, 220, "#ff9100", 8);
+
+    for (var i = 0; i < 95; i++) {
+      var ang = rnd(ctxApi) * Math.PI * 2;
+      var spd = 90 + rnd(ctxApi) * 390;
+      d.shards.push({
+        x: BOMB_X + (rnd(ctxApi) - 0.5) * 70,
+        y: BOMB_Y + (rnd(ctxApi) - 0.5) * 60,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 85,
+        size: 5 + rnd(ctxApi) * 9,
+        rot: rnd(ctxApi) * Math.PI * 2,
+        vrot: (rnd(ctxApi) - 0.5) * 14,
+        col: CONFETTI_COLS[i % CONFETTI_COLS.length],
+        life: 1.0 + rnd(ctxApi) * 0.7,
+        maxLife: 1.7
+      });
+    }
+
+    for (var c = 0; c < 34; c++) {
+      var cAng = -Math.PI * 0.5 + (rnd(ctxApi) - 0.5) * 1.45;
+      var cSpd = 210 + rnd(ctxApi) * 310;
+      d.coins.push({
+        x: BOMB_X + (rnd(ctxApi) - 0.5) * 40,
+        y: BOMB_Y + 8,
+        vx: Math.cos(cAng) * cSpd,
+        vy: Math.sin(cAng) * cSpd,
+        r: 12 + rnd(ctxApi) * 5,
+        spin: rnd(ctxApi) * Math.PI * 2,
+        vspin: 7 + rnd(ctxApi) * 9,
+        life: 1.4 + rnd(ctxApi) * 0.65,
+        maxLife: 2.05
+      });
+    }
+
+    burst(ctxApi, BOMB_X, BOMB_Y, 44, SPARK_COLS, 110, 420, 140, 4, 9, 1.0, "star");
+    flyingCoins(ctxApi, BOMB_X, BOMB_Y, 14);
+  }
+
+  function triggerDefeat(d, ctxApi) {
+    if (d.finishing || d.ended) return;
+    d.ended = true;
+    audioPlay(ctxApi, "factory_boom", "bad", { x: BOMB_X });
+    shake(ctxApi, 20);
+    screenFlash(ctxApi, "#ff5252", 0.42, 0.35);
+    shockwave(ctxApi, d, BOMB_X, BOMB_Y, 320, "#ff5252", 12);
+    burst(ctxApi, BOMB_X, BOMB_Y, 40, ["#ff5252", "#ff9100", "#ffe082", "#ffffff"], 90, 360, 140, 4, 9, 0.9, "streak");
+    if (ctxApi && typeof ctxApi.finish === "function") {
+      ctxApi.finish(false, txt(ctxApi, "lose"), 0, 0);
+    }
+  }
+
+  /* ==========================================================================
+   * PLUGIN INTERFACE
+   * ========================================================================== */
+  var CandyFactoryMode = {
+    id: "candy_factory",
+    stages: 3,
+    coinReward: 175,
+    themeClass: "m-factory",
+    meta: {
+      pt: {
+        name: COPY.pt.name,
+        desc: COPY.pt.desc,
+        hudHint: COPY.pt.hudHint
+      },
+      en: {
+        name: COPY.en.name,
+        desc: COPY.en.desc,
+        hudHint: COPY.en.hudHint
+      }
+    },
+
+    init: function (stage, ctxApi) {
+      var stg = clamp(Number(stage) || 1, 1, 3);
+      var cfg = STAGE_CFG[stg] || STAGE_CFG[1];
+
+      var belts = [];
+      for (var b = 0; b < BELT_SPECS.length; b++) {
+        var sp = BELT_SPECS[b];
+        belts.push({
+          idx: sp.idx,
+          y: sp.y,
+          dir: sp.dir,
+          speed: sp.baseSpeed * cfg.speedMult,
+          offset: 0,
+          rollerRot: b * 0.9,
+          spawnCooldown: 0.25 + b * 0.22
+        });
+      }
+
+      var steamPuffs = [];
+      for (var st = 0; st < 10; st++) {
+        steamPuffs.push({
+          x: 75 + rnd(ctxApi) * 390,
+          y: 260 + rnd(ctxApi) * 420,
+          r: 10 + rnd(ctxApi) * 16,
+          vy: 16 + rnd(ctxApi) * 22,
+          alpha: 0.08 + rnd(ctxApi) * 0.1,
+          phase: rnd(ctxApi) * Math.PI * 2
+        });
+      }
+
+      var fuseSparks = [];
+      for (var fs = 0; fs < 14; fs++) {
+        fuseSparks.push({
+          x: BOMB_X + 14,
+          y: BOMB_Y - 56,
+          vx: (rnd(ctxApi) - 0.5) * 75,
+          vy: -35 - rnd(ctxApi) * 75,
+          life: rnd(ctxApi) * 0.45,
+          maxLife: 0.45,
+          r: 2 + rnd(ctxApi) * 2.5,
+          col: SPARK_COLS[fs % SPARK_COLS.length]
+        });
+      }
+
+      var d = {
+        stage: stg,
+        t: 0,
+        totalLocks: cfg.locks,
+        locksLeft: cfg.locks,
+        maxTime: cfg.time,
+        timeLeft: cfg.time,
+        fuseFreezeT: 0,
+        beltFreezeT: 0,
+        streak: 0,
+        combo: 0,
+        maxCombo: 0,
+        nextWrenchAt: 3,
+        score: 0,
+        belts: belts,
+        items: [],
+        locks: buildLockNodes(cfg.locks),
+        bolts: [],
+        fuseSparks: fuseSparks,
+        steamPuffs: steamPuffs,
+        shockwaves: [],
+        shards: [],
+        coins: [],
+        bombScaleX: 1,
+        bombScaleY: 1,
+        bombVelX: 0,
+        bombVelY: 0,
+        bombHitT: 0,
+        bombWobble: 0,
+        pandiBob: 0,
+        pandiWinceT: 0,
+        melBob: 0,
+        flashT: 0,
+        slowMoT: 0,
+        hitStopT: 0,
+        finishing: false,
+        finisherT: 0,
+        ended: false
+      };
+
+      /* Seed 4 well-spaced items per belt with 2 guaranteed reachable valves at t=0 */
+      var seedLayouts = [
+        [105, 225, 345, 455],
+        [95, 210, 325, 440],
+        [115, 235, 355, 465]
+      ];
+      for (var bi = 0; bi < 3; bi++) {
+        var xs = seedLayouts[bi];
+        for (var xi = 0; xi < xs.length; xi++) {
+          var kind = "candy";
+          var forceHp = null;
+          if (bi === 0 && xi === 1) {
+            kind = "valve";
+            forceHp = 1;
+          } else if (bi === 1 && xi === 2) {
+            kind = "valve";
+            forceHp = 1;
+          } else if (bi === 2 && xi === 1 && stg >= 2) {
+            kind = "valve";
+          } else if (xi === 3 && rnd(ctxApi) < cfg.miniChance + 0.1) {
+            kind = "minibomb";
+          }
+          d.items.push(makeBeltItem(d, bi, xs[xi], kind, ctxApi, forceHp));
+        }
+      }
+      ensureReachableValves(d, ctxApi);
+
+      _activeState = d;
+      _lastCtxApi = ctxApi;
+      return d;
+    },
+
+    onPointerMove: function (d, x, y, ctxApi) {
+      if (d) _activeState = d;
+      if (ctxApi) _lastCtxApi = ctxApi;
+    },
+
+    onPointerUp: function (d, x, y, ctxApi) {
+      if (d) _activeState = d;
+      if (ctxApi) _lastCtxApi = ctxApi;
+    },
+
+    onPointerDown: function (d, x, y, ctxApi) {
+      if (!d || d.ended || d.finishing) return;
+      _activeState = d;
+      _lastCtxApi = ctxApi;
+
+      /* 1. Prioritize Wrench Crates (generous hit radius) */
+      var hitWrench = null;
+      var bestWDist = 9999;
+      for (var w = 0; w < d.items.length; w++) {
+        var wi = d.items[w];
+        if (wi.kind !== "wrench") continue;
+        var wd = Math.hypot(x - wi.x, y - wi.y);
+        if (wd <= wi.r + 24 && wd < bestWDist) {
+          bestWDist = wd;
+          hitWrench = wi;
+        }
+      }
+      if (hitWrench) {
+        var wIdx = d.items.indexOf(hitWrench);
+        if (wIdx >= 0) d.items.splice(wIdx, 1);
+
+        d.streak += 1;
+        d.combo = d.streak;
+        if (d.combo > d.maxCombo) d.maxCombo = d.combo;
+        d.score += 260 + d.streak * 20;
+        d.fuseFreezeT = Math.max(d.fuseFreezeT, 2.5);
+        d.flashT = Math.max(d.flashT, 0.16);
+
+        audioPlay(ctxApi, "factory_fuse", "sp_combo", { x: hitWrench.x, combo: d.streak });
+        zoomPulse(ctxApi, 1.055, 0.28, hitWrench.x, hitWrench.y);
+        shake(ctxApi, 11);
+        shockwave(ctxApi, d, hitWrench.x, hitWrench.y, 210, "#ffd54f", 10);
+        burst(ctxApi, hitWrench.x, hitWrench.y, 24, SPARK_COLS, 90, 310, 90, 4, 8, 0.65, "star");
+        clearMiniBombs(d, ctxApi);
+        snapLocks(d, 2, hitWrench.x, hitWrench.y, ctxApi, true);
+        floatText(ctxApi, hitWrench.x, hitWrench.y - 20, txt(ctxApi, "wrenchTrigger"), "#ffd54f", 18);
+
+        if (d.locksLeft <= 0) {
+          triggerFinisher(d, ctxApi);
+        } else {
+          ensureReachableValves(d, ctxApi);
+        }
+        return;
+      }
+
+      /* 2. Golden Defusal Valves (generous hit radius) */
+      var hitValve = null;
+      var bestVDist = 9999;
+      for (var v = 0; v < d.items.length; v++) {
+        var vi = d.items[v];
+        if (vi.kind !== "valve") continue;
+        var vd = Math.hypot(x - vi.x, y - vi.y);
+        if (vd <= vi.r + 24 && vd < bestVDist) {
+          bestVDist = vd;
+          hitValve = vi;
+        }
+      }
+      if (hitValve) {
+        hitValve.hp -= 1;
+        d.streak += 1;
+        d.combo = d.streak;
+        if (d.combo > d.maxCombo) d.maxCombo = d.combo;
+
+        audioPlay(ctxApi, "factory_tap", "clear", { x: hitValve.x, combo: d.streak });
+
+        if (hitValve.hp > 0) {
+          hitValve.hitFlashT = 0.26;
+          d.score += 80;
+          d.timeLeft = Math.min(d.maxTime + 12, d.timeLeft + 0.4);
+          shake(ctxApi, 4);
+          if (window.SWEETRY_MASCOT && window.SWEETRY_MASCOT.triggerBurst) {
+            window.SWEETRY_MASCOT.triggerBurst("factory_pandi", "hit", d.t, 0);
+            window.SWEETRY_MASCOT.triggerBurst("factory_mel", "hit", d.t, 0.08);
+          }
+          burst(ctxApi, hitValve.x, hitValve.y, 12, ["#ffd54f", "#b0bec5", "#ffffff"], 70, 220, 110, 3, 6, 0.4, "shard");
+          floatText(ctxApi, hitValve.x, hitValve.y - 18, txt(ctxApi, "armorCrack"), "#ffe082", 16);
+          return;
+        }
+
+        var vIdx = d.items.indexOf(hitValve);
+        if (vIdx >= 0) d.items.splice(vIdx, 1);
+
+        d.score += 150 + d.streak * 25;
+        d.timeLeft = Math.min(d.maxTime + 12, d.timeLeft + 1.2);
+        audioPlay(ctxApi, "factory_gear", "unlock", { x: BOMB_X, combo: d.streak });
+        shake(ctxApi, 7);
+        shockwave(ctxApi, d, hitValve.x, hitValve.y, 140, "#ffd54f", 7);
+        burst(ctxApi, hitValve.x, hitValve.y, 18, SPARK_COLS, 75, 250, 90, 3.5, 7.5, 0.48, "star");
+        snapLocks(d, 1, hitValve.x, hitValve.y, ctxApi, false);
+        floatText(ctxApi, hitValve.x, hitValve.y - 18, txt(ctxApi, "lockSnap") + " " + txt(ctxApi, "plusFuse"), "#69f0ae", 17);
+
+        if (d.locksLeft <= 0) {
+          triggerFinisher(d, ctxApi);
+          return;
+        }
+        if (d.streak >= d.nextWrenchAt) {
+          d.nextWrenchAt += 3;
+          spawnWrenchCrate(d, ctxApi);
+        }
+        ensureReachableValves(d, ctxApi);
+        return;
+      }
+
+      /* 3. Red Striped Hazard Mini-Bombs (exact forgiving radius) */
+      var hitBomb = null;
+      var bestBDist = 9999;
+      for (var m = 0; m < d.items.length; m++) {
+        var mi = d.items[m];
+        if (mi.kind !== "minibomb") continue;
+        var bd = Math.hypot(x - mi.x, y - mi.y);
+        if (bd <= mi.r + 10 && bd < bestBDist) {
+          bestBDist = bd;
+          hitBomb = mi;
+        }
+      }
+      if (hitBomb) {
+        var mIdx = d.items.indexOf(hitBomb);
+        if (mIdx >= 0) d.items.splice(mIdx, 1);
+
+        d.streak = 0;
+        d.combo = 0;
+        d.nextWrenchAt = 3;
+        d.timeLeft = Math.max(0, d.timeLeft - 2.5);
+        d.pandiWinceT = 0.52;
+        d.flashT = Math.max(d.flashT, 0.22);
+        if (window.SWEETRY_MASCOT && window.SWEETRY_MASCOT.triggerBurst) {
+          window.SWEETRY_MASCOT.triggerBurst("factory_pandi", "miss", d.t, 0);
+          window.SWEETRY_MASCOT.triggerBurst("factory_mel", "miss", d.t, 0.07);
+        }
+
+        audioPlay(ctxApi, "factory_boom", "sp_bomb", { x: hitBomb.x });
+        shake(ctxApi, 15);
+        screenFlash(ctxApi, "#ff5252", 0.3, 0.25);
+        shockwave(ctxApi, d, hitBomb.x, hitBomb.y, 170, "#ff5252", 9);
+        burst(ctxApi, hitBomb.x, hitBomb.y, 24, ["#ff5252", "#ff9100", "#ffe082", "#263238"], 80, 290, 120, 4, 8, 0.55, "streak");
+        floatText(ctxApi, hitBomb.x, hitBomb.y - 16, txt(ctxApi, "bombHit"), "#ff5252", 20);
+
+        if (d.timeLeft <= 0) {
+          triggerDefeat(d, ctxApi);
+        }
+        return;
+      }
+
+      /* 4. Decorative Candies (gentle non-punishing bonus pop) */
+      for (var c = d.items.length - 1; c >= 0; c--) {
+        var ci = d.items[c];
+        if (ci.kind !== "candy") continue;
+        if (Math.hypot(x - ci.x, y - ci.y) <= ci.r + 14) {
+          d.items.splice(c, 1);
+          d.score += 25;
+          var col = CANDY_COLS[ci.candyIdx % CANDY_COLS.length];
+          audioPlay(ctxApi, "factory_tap", "starpop", { x: ci.x, intensity: 0.55 });
+          burst(ctxApi, ci.x, ci.y, 10, [col, "#ffffff", "#ffd54f"], 60, 175, 90, 3, 6, 0.4, "star");
+          floatText(ctxApi, ci.x, ci.y - 14, "+25", col, 15);
+          return;
+        }
+      }
+    },
+
+    update: function (d, dt, ctxApi) {
+      if (!d) return;
+      _activeState = d;
+      _lastCtxApi = ctxApi;
+
+      var rawDt = Math.min(0.08, Math.max(0, dt || 0));
+      if (d.hitStopT > 0) {
+        d.hitStopT = Math.max(0, d.hitStopT - rawDt);
+        return;
+      }
+
+      if (d.slowMoT > 0) d.slowMoT = Math.max(0, d.slowMoT - rawDt);
+      var effDt = d.slowMoT > 0 ? rawDt * 0.28 : rawDt;
+      d.t += effDt;
+
+      if (d.flashT > 0) d.flashT = Math.max(0, d.flashT - rawDt);
+      if (d.bombHitT > 0) d.bombHitT = Math.max(0, d.bombHitT - rawDt);
+      if (d.bombWobble > 0) d.bombWobble = Math.max(0, d.bombWobble - rawDt * 2.2);
+      if (d.pandiBob > 0) d.pandiBob = Math.max(0, d.pandiBob - rawDt);
+      if (d.pandiWinceT > 0) d.pandiWinceT = Math.max(0, d.pandiWinceT - rawDt);
+      if (d.melBob > 0) d.melBob = Math.max(0, d.melBob - rawDt);
+
+      /* Bomb spring squash-and-stretch (sub-stepped so FPS variations never cause slow-motion) */
+      var sSteps = rawDt > 0.032 ? 2 : 1;
+      var sdt = Math.min(0.032, rawDt / sSteps);
+      var restX = 1 + Math.sin(d.t * 4.5) * 0.035;
+      var restY = 1 - Math.sin(d.t * 4.5) * 0.035;
+      for (var ss = 0; ss < sSteps; ss++) {
+        d.bombVelX += ((restX - d.bombScaleX) * 210 - d.bombVelX * 11) * sdt;
+        d.bombScaleX = clamp(d.bombScaleX + d.bombVelX * sdt, 0.78, 1.28);
+        d.bombVelY += ((restY - d.bombScaleY) * 210 - d.bombVelY * 11) * sdt;
+        d.bombScaleY = clamp(d.bombScaleY + d.bombVelY * sdt, 0.78, 1.28);
+      }
+
+      /* Lock snap animations */
+      for (var lk = 0; lk < d.locks.length; lk++) {
+        if (d.locks[lk].snapT > 0) d.locks[lk].snapT = Math.max(0, d.locks[lk].snapT - rawDt);
+      }
+
+      /* Steam & fuse sparks */
+      for (var sp = 0; sp < d.steamPuffs.length; sp++) {
+        var puff = d.steamPuffs[sp];
+        puff.y -= puff.vy * effDt;
+        puff.x += Math.sin(d.t * 1.4 + puff.phase) * 9 * effDt;
+        if (puff.y < 110) {
+          puff.y = 685;
+          puff.x = 65 + rnd(ctxApi) * 410;
+        }
+      }
+      for (var fs = 0; fs < d.fuseSparks.length; fs++) {
+        var sk = d.fuseSparks[fs];
+        sk.life -= rawDt;
+        sk.x += sk.vx * rawDt;
+        sk.y += sk.vy * rawDt;
+        sk.vy += 120 * rawDt;
+        if (sk.life <= 0) {
+          sk.x = BOMB_X + 14 + (rnd(ctxApi) - 0.5) * 6;
+          sk.y = BOMB_Y - 56 + (rnd(ctxApi) - 0.5) * 6;
+          sk.vx = (rnd(ctxApi) - 0.5) * 95;
+          sk.vy = -45 - rnd(ctxApi) * 85;
+          sk.maxLife = 0.25 + rnd(ctxApi) * 0.25;
+          sk.life = sk.maxLife;
+        }
+      }
+
+      /* Wrench bolts curving up to bomb locks */
+      for (var bl = d.bolts.length - 1; bl >= 0; bl--) {
+        var bolt = d.bolts[bl];
+        bolt.t += rawDt;
+        bolt.rot += rawDt * 18;
+        var u = Math.min(1, bolt.t / bolt.dur);
+        var inv = 1 - u;
+        bolt.x = inv * inv * bolt.sx + 2 * inv * u * bolt.cx + u * u * bolt.tx;
+        bolt.y = inv * inv * bolt.sy + 2 * inv * u * bolt.cy + u * u * bolt.ty;
+        if (u >= 1) {
+          burst(ctxApi, bolt.tx, bolt.ty, 10, SPARK_COLS, 60, 180, 90, 2.5, 5.5, 0.35, "star");
+          d.bolts.splice(bl, 1);
+        }
+      }
+
+      /* Shockwaves, shards & coins */
+      for (var sw = d.shockwaves.length - 1; sw >= 0; sw--) {
+        var ring = d.shockwaves[sw];
+        ring.life -= effDt * 1.4;
+        var rp = 1 - Math.max(0, ring.life / ring.maxLife);
+        ring.r = 16 + (ring.maxR - 16) * (1 - Math.pow(1 - rp, 2));
+        if (ring.life <= 0) d.shockwaves.splice(sw, 1);
+      }
+      for (var sh = d.shards.length - 1; sh >= 0; sh--) {
+        var shard = d.shards[sh];
+        shard.vy += 280 * effDt;
+        shard.x += shard.vx * effDt;
+        shard.y += shard.vy * effDt;
+        shard.rot += shard.vrot * effDt;
+        shard.life -= effDt * 1.1;
+        if (shard.life <= 0) d.shards.splice(sh, 1);
+      }
+      for (var cn = d.coins.length - 1; cn >= 0; cn--) {
+        var coin = d.coins[cn];
+        coin.vy += 420 * effDt;
+        coin.x += coin.vx * effDt;
+        coin.y += coin.vy * effDt;
+        coin.spin += coin.vspin * effDt;
+        coin.life -= effDt * 0.9;
+        if (coin.life <= 0) d.coins.splice(cn, 1);
+      }
+
+      /* Victory finisher countdown */
+      if (d.finishing) {
+        d.finisherT += rawDt;
+        if (!d.ended && d.finisherT >= 0.95) {
+          d.ended = true;
+          var timeRatio = d.timeLeft / Math.max(1, d.maxTime);
+          var starsEarned = (timeRatio >= 0.35 || d.maxCombo >= 5) ? 3 : (timeRatio >= 0.15 ? 2 : 1);
+          if (ctxApi && typeof ctxApi.finish === "function") {
+            ctxApi.finish(true, txt(ctxApi, "win"), 175, starsEarned);
+          }
+        }
+        return;
+      }
+
+      if (d.ended) return;
+
+      /* Fuse countdown & danger vignette */
+      if (d.fuseFreezeT > 0) {
+        d.fuseFreezeT = Math.max(0, d.fuseFreezeT - effDt);
+      } else {
+        d.timeLeft = Math.max(0, d.timeLeft - effDt);
+      }
+
+      if (d.timeLeft <= 6 && d.fuseFreezeT <= 0) {
+        var dangerPulse = 0.22 + 0.16 * Math.sin(d.t * 10);
+        setVignette(ctxApi, "#ff1744", dangerPulse);
+      } else if (d.fuseFreezeT > 0 || d.beltFreezeT > 0) {
+        setVignette(ctxApi, "#40e0ff", 0.18);
+      } else {
+        setVignette(ctxApi, null, 0);
+      }
+
+      if (d.timeLeft <= 0) {
+        triggerDefeat(d, ctxApi);
+        return;
+      }
+
+      /* Conveyor belts motion & item spawning */
+      if (d.beltFreezeT > 0) {
+        d.beltFreezeT = Math.max(0, d.beltFreezeT - effDt);
+      }
+      var beltTimeScale = d.beltFreezeT > 0 ? 0.12 : 1.0;
+
+      for (var bi = 0; bi < d.belts.length; bi++) {
+        var belt = d.belts[bi];
+        var moveDx = belt.dir * belt.speed * beltTimeScale * effDt;
+        belt.offset = (belt.offset + moveDx) % 36;
+        belt.rollerRot += (moveDx / 18);
+        belt.spawnCooldown -= effDt * beltTimeScale;
+
+        if (belt.spawnCooldown <= 0) {
+          var spawnX = belt.dir > 0 ? BELT_X_MIN + 8 : BELT_X_MAX - 8;
+          if (minBeltSpacingOk(d, bi, spawnX, 92, null)) {
+            var nextKind = pickNextKind(d, ctxApi);
+            d.items.push(makeBeltItem(d, bi, spawnX, nextKind, ctxApi, null));
+            belt.spawnCooldown = 0.85 + rnd(ctxApi) * 0.45;
+          } else {
+            belt.spawnCooldown = 0.25;
+          }
+        }
+      }
+
+      /* Advance belt items */
+      for (var itIdx = d.items.length - 1; itIdx >= 0; itIdx--) {
+        var it = d.items[itIdx];
+        var bRef = d.belts[it.belt];
+        it.x += bRef.dir * bRef.speed * beltTimeScale * effDt;
+        it.y = bRef.y + Math.sin(d.t * 4.2 + it.bobPhase) * 1.5;
+        it.rot += it.vrot * beltTimeScale * effDt;
+        if (it.hitFlashT > 0) it.hitFlashT = Math.max(0, it.hitFlashT - rawDt);
+        if (it.popT > 0) it.popT = Math.max(0, it.popT - rawDt);
+
+        if ((bRef.dir > 0 && it.x > BELT_X_MAX + 32) || (bRef.dir < 0 && it.x < BELT_X_MIN - 32)) {
+          d.items.splice(itIdx, 1);
+        }
+      }
+
+      /* Softlock guarantee: always keep reachable valves inside x=90..450 */
+      ensureReachableValves(d, ctxApi);
+    },
+
+    render: function (d, ctx, ctxApi) {
+      if (!d) return;
+      var imgs = (ctxApi && ctxApi.images) || {};
+
+      /* 1. Backdrop (Royal Candy Factory) with cached static gradients */
+      var gCache = ensureFactoryGradCache(ctx);
+      var bgImg = imgs.bg_candy_factory || imgs.bg_candy_factory_aaa;
+      if (!drawCoverBg(ctx, bgImg, LOGICAL_W, LOGICAL_H)) {
+        ctx.fillStyle = gCache.bgG;
+        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      }
+
+      /* Subtle warm factory vignette & sunbeams */
+      ctx.fillStyle = gCache.topShade;
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      /* Ambient drifting steam puffs */
+      ctx.save();
+      for (var sp = 0; sp < d.steamPuffs.length; sp++) {
+        var puff = d.steamPuffs[sp];
+        ctx.globalAlpha = puff.alpha;
+        ctx.fillStyle = "#ffe8c2";
+        ctx.beginPath();
+        ctx.arc(puff.x, puff.y, puff.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      /* 2. Top Arena (y=120..325): Brass Pedestal, Mascots, Pressure Gauge, Giant Bomb & Locks */
+      drawPedestal(ctx, d);
+
+      /* Left Pressure Gauge (x=136, y=184) */
+      var pressureRatio = 1 - clamp(d.timeLeft / Math.max(1, d.maxTime), 0, 1);
+      drawPressureGauge(ctx, 136, 184, 27, pressureRatio, d.fuseFreezeT > 0, d.t);
+
+      /* Right Streak / Overpressure Dial (x=404, y=184) */
+      drawStreakDial(ctx, 404, 184, 27, d.streak, d.nextWrenchAt, d.t);
+
+      /* Pandi & Mel Mascots flanking the pedestal (AAA multi-pose reactive rig) */
+      var mState = (d.finishing || (d.ended && d.locksLeft <= 0))
+        ? "cheer"
+        : ((d.pandiWinceT > 0 || (d.ended && d.locksLeft > 0))
+          ? "hurt"
+          : ((d.timeLeft <= 5.5 && d.fuseFreezeT <= 0)
+            ? "panic"
+            : ((d.pandiBob > 0 || d.streak >= 2) ? "action" : "idle")));
+
+      if (window.SWEETRY_MASCOT && typeof window.SWEETRY_MASCOT.draw === "function") {
+        window.SWEETRY_MASCOT.draw(ctx, "pandi", mState, {
+          x: 68,
+          y: 248,
+          size: 92,
+          t: d.t,
+          lang: langOf(ctxApi),
+          callout: false,
+          flipX: false,
+          imgs: imgs,
+          id: "factory_pandi"
+        });
+        window.SWEETRY_MASCOT.draw(ctx, "mel", mState, {
+          x: 472,
+          y: 248,
+          size: 90,
+          t: d.t,
+          lang: langOf(ctxApi),
+          callout: false,
+          flipX: true,
+          imgs: imgs,
+          id: "factory_mel"
+        });
+      } else {
+        drawMascot(ctx, imgs.pandi, 68, 252 + Math.sin(d.t * 3.4) * 3 - d.pandiBob * 24, 86, d.pandiWinceT > 0 ? -0.18 : d.pandiBob * 0.4, false);
+        drawMascot(ctx, imgs.mel, 472, 252 + Math.cos(d.t * 3.4) * 3 - d.melBob * 24, 86, d.melBob * -0.4, true);
+      }
+
+      /* Giant Candy Bomb Hovering & Pulsing */
+      var hoverY = BOMB_Y + Math.sin(d.t * 3.1) * 4;
+      var bombGlow = ctx.createRadialGradient(BOMB_X, hoverY, 16, BOMB_X, hoverY, 96);
+      bombGlow.addColorStop(0, d.bombHitT > 0 ? "rgba(255,255,255,0.65)" : "rgba(255,193,7,0.36)");
+      bombGlow.addColorStop(0.65, "rgba(255,111,0,0.14)");
+      bombGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bombGlow;
+      ctx.beginPath();
+      ctx.arc(BOMB_X, hoverY, 96, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(BOMB_X, hoverY);
+      if (d.bombWobble > 0) {
+        ctx.rotate(Math.sin(d.t * 38) * 0.08 * d.bombWobble);
+      }
+      ctx.scale(d.bombScaleX, d.bombScaleY);
+      var bombSprite = imgs.sprite_candy_bomb || imgs.sprite_candy_bomb_aaa;
+      if (imgReady(bombSprite)) {
+        var bSize = 148;
+        ctx.drawImage(bombSprite, -bSize * 0.5, -bSize * 0.5, bSize, bSize);
+      } else {
+        drawProceduralBomb(ctx, 56, d.bombHitT > 0);
+      }
+      ctx.restore();
+
+      /* Animated Golden Fuse Sparks */
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (var fs = 0; fs < d.fuseSparks.length; fs++) {
+        var sk = d.fuseSparks[fs];
+        var sa = clamp(sk.life / sk.maxLife, 0, 1);
+        ctx.globalAlpha = sa;
+        ctx.fillStyle = sk.col;
+        ctx.beginPath();
+        ctx.arc(sk.x, sk.y, sk.r * (0.5 + 0.5 * sa), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      /* Brass Lock Ring around the Giant Bomb */
+      drawLockRing(ctx, d, imgs);
+
+      /* Compact Top-Arena Status Strip (y=320..350) */
+      drawArenaStatusBar(ctx, d, ctxApi);
+
+      /* 3. Mid Arena (y=360..710): 3 Conveyor Belts & Interactive Items */
+      drawConveyorChassis(ctx, d);
+      for (var bi = 0; bi < d.belts.length; bi++) {
+        drawConveyorBelt(ctx, d.belts[bi], d.beltFreezeT > 0, d.t);
+      }
+
+      /* Draw belt items: candies first, then interactive targets on top */
+      for (var ci = 0; ci < d.items.length; ci++) {
+        if (d.items[ci].kind === "candy") {
+          drawBeltItem(ctx, d.items[ci], d, imgs, ctxApi);
+        }
+      }
+      for (var ii = 0; ii < d.items.length; ii++) {
+        if (d.items[ii].kind !== "candy") {
+          drawBeltItem(ctx, d.items[ii], d, imgs, ctxApi);
+        }
+      }
+
+      /* 4. Flying Wrench Bolts, Shards, Shockwaves & Coins */
+      for (var bl = 0; bl < d.bolts.length; bl++) {
+        drawWrenchBolt(ctx, d.bolts[bl]);
+      }
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (var sw = 0; sw < d.shockwaves.length; sw++) {
+        var ring = d.shockwaves[sw];
+        var swA = clamp(ring.life / ring.maxLife, 0, 1);
+        ctx.globalAlpha = swA;
+        ctx.strokeStyle = ring.col;
+        ctx.lineWidth = Math.max(1.5, ring.lw * swA);
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      for (var sh = 0; sh < d.shards.length; sh++) {
+        var shard = d.shards[sh];
+        ctx.save();
+        ctx.translate(shard.x, shard.y);
+        ctx.rotate(shard.rot);
+        ctx.globalAlpha = clamp(shard.life / shard.maxLife, 0, 1);
+        ctx.fillStyle = shard.col;
+        ctx.fillRect(-shard.size * 0.5, -shard.size * 0.35, shard.size, shard.size * 0.7);
+        ctx.restore();
+      }
+
+      for (var cn = 0; cn < d.coins.length; cn++) {
+        var coin = d.coins[cn];
+        var ca = clamp(coin.life / coin.maxLife, 0, 1);
+        var flip = Math.max(0.22, Math.abs(Math.cos(coin.spin)));
+        ctx.save();
+        ctx.translate(coin.x, coin.y);
+        ctx.scale(flip, 1);
+        ctx.globalAlpha = ca;
+        if (imgReady(imgs.coin)) {
+          ctx.drawImage(imgs.coin, -coin.r, -coin.r, coin.r * 2, coin.r * 2);
+        } else {
+          ctx.fillStyle = "#ffd54f";
+          ctx.beginPath();
+          ctx.arc(0, 0, coin.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (d.flashT > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.45, d.flashT * 1.2);
+        ctx.fillStyle = "#fff8e1";
+        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+        ctx.restore();
+      }
+    },
+
+    getChoreoScript: function (ctxApi) {
+      var evs = [];
+      function resolveCtx(stArg, apiArg) {
+        return {
+          st: stArg || _activeState,
+          api: apiArg || ctxApi || _lastCtxApi
+        };
+      }
+      function pickReachableTarget(st, leadSec) {
+        if (!st || !st.items || st.items.length === 0) return null;
+        var lead = Math.max(0, leadSec || 0);
+        var scale = st.beltFreezeT > 0 ? 0.12 : 1.0;
+
+        function futureXOf(it) {
+          var belt = st.belts[it.belt];
+          return belt ? (it.x + belt.dir * belt.speed * scale * lead) : it.x;
+        }
+
+        for (var i = 0; i < st.items.length; i++) {
+          var wi = st.items[i];
+          var wfx = futureXOf(wi);
+          if (wi.kind === "wrench" && wi.x >= 60 && wi.x <= 480 && wfx >= 95 && wfx <= 445) {
+            return wi;
+          }
+        }
+        var bestValve = null;
+        for (var j = 0; j < st.items.length; j++) {
+          var vi = st.items[j];
+          var vfx = futureXOf(vi);
+          if (vi.kind === "valve" && vi.x >= 65 && vi.x <= 475 && vfx >= 100 && vfx <= 440) {
+            if (vi.hp === 1) return vi;
+            if (!bestValve) bestValve = vi;
+          }
+        }
+        if (bestValve) return bestValve;
+
+        for (var c = 0; c < st.items.length; c++) {
+          var ci = st.items[c];
+          var cfx = futureXOf(ci);
+          if (ci.kind === "candy" && cfx >= 115 && cfx <= 425) {
+            ci.kind = "valve";
+            ci.r = 31;
+            ci.hp = 1;
+            ci.maxHp = 1;
+            return ci;
+          }
+        }
+        var fallback = null;
+        var bestCenter = 9999;
+        for (var k = 0; k < st.items.length; k++) {
+          var it = st.items[k];
+          if (it.kind === "minibomb") continue;
+          var distC = Math.abs(it.x - 270);
+          if (distC < bestCenter) {
+            bestCenter = distC;
+            fallback = it;
+          }
+        }
+        if (fallback) {
+          fallback.x = clamp(fallback.x, 140, 400);
+          fallback.kind = "valve";
+          fallback.r = 31;
+          fallback.hp = 1;
+          fallback.maxHp = 1;
+          return fallback;
+        }
+        return null;
+      }
+
+      var times = [0.75, 1.65, 2.55, 3.45, 4.35, 5.25, 6.15, 7.05, 7.95, 8.85, 9.75, 10.65, 11.45];
+
+      /* Dramatic opening urgency so Pandi & Mel react in expressive panic before the comeback */
+      evs.push({
+        kind: "action",
+        t: 0.02,
+        done: false,
+        fn: function (stArg) {
+          var st = stArg || _activeState;
+          if (st) st.timeLeft = 7.4;
+        }
+      });
+
+      times.forEach(function (tTap, idx) {
+        var tStart = idx === 0 ? 0.15 : (times[idx - 1] + 0.16);
+        var slot = { target: null };
+
+        evs.push({
+          kind: "track",
+          t0: tStart,
+          t1: tTap,
+          getTarget: function (stArg) {
+            var st = stArg || _activeState;
+            if (!st || st.finishing || st.ended) return null;
+            if (
+              !slot.target ||
+              st.items.indexOf(slot.target) < 0 ||
+              slot.target.x < 75 ||
+              slot.target.x > 465 ||
+              (slot.target.kind !== "valve" && slot.target.kind !== "wrench")
+            ) {
+              slot.target = pickReachableTarget(st, Math.max(0.12, tTap - (st.t || 0)));
+            }
+            return slot.target ? { x: slot.target.x, y: slot.target.y } : null;
+          }
+        });
+
+        evs.push({
+          kind: "tap",
+          t: tTap,
+          x: 270,
+          y: 525,
+          done: false,
+          fn: function (stArg, apiArg) {
+            var ref = resolveCtx(stArg, apiArg);
+            var st = ref.st;
+            var api = ref.api;
+            if (!st || st.finishing || st.ended) return null;
+
+            if (idx < times.length - 1) {
+              if (st.locksLeft <= 3) {
+                st.locksLeft = 3;
+                var unbrokenCount = st.locks.filter(function (lk) { return !lk.broken; }).length;
+                for (var lkIdx = st.locks.length - 1; lkIdx >= 0 && unbrokenCount < 3; lkIdx--) {
+                  if (st.locks[lkIdx].broken) {
+                    st.locks[lkIdx].broken = false;
+                    st.locks[lkIdx].snapT = 0;
+                    unbrokenCount++;
+                  }
+                }
+              }
+            }
+
+            var target = (
+              slot.target &&
+              st.items.indexOf(slot.target) >= 0 &&
+              slot.target.x >= 70 &&
+              slot.target.x <= 470 &&
+              (slot.target.kind === "valve" || slot.target.kind === "wrench")
+            ) ? slot.target : pickReachableTarget(st, 0);
+
+            if (target) {
+              if (idx === times.length - 1) {
+                st.locksLeft = 1;
+                if (!nextUnbrokenLock(st) && st.locks.length > 0) {
+                  var midLk = st.locks[Math.floor(st.locks.length / 2)];
+                  midLk.broken = false;
+                  midLk.snapT = 0;
+                }
+                target.hp = 1;
+              }
+              var tx = target.x;
+              var ty = target.y;
+              CandyFactoryMode.onPointerDown(st, tx, ty, api);
+              return { x: tx, y: ty };
+            }
+            return null;
+          }
+        });
+      });
+
+      return evs;
+    },
+
+    applyBooster: function (d, kind, ctxApi) {
+      if (!d || d.ended || d.finishing) return false;
+      _activeState = d;
+      _lastCtxApi = ctxApi;
+      var k = String(kind || "").toLowerCase();
+
+      if (k === "colorbomb" || k === "master_wrench") {
+        clearMiniBombs(d, ctxApi);
+        snapLocks(d, 3, BOMB_X, 420, ctxApi, true);
+        d.score += 450;
+        d.flashT = Math.max(d.flashT, 0.25);
+        audioPlay(ctxApi, "factory_gear", "sp_combo", { x: BOMB_X, combo: d.streak + 2 });
+        shake(ctxApi, 13);
+        zoomPulse(ctxApi, 1.06, 0.32, BOMB_X, BOMB_Y);
+        shockwave(ctxApi, d, BOMB_X, BOMB_Y, 260, "#ffd54f", 12);
+        burst(ctxApi, BOMB_X, BOMB_Y, 32, SPARK_COLS, 90, 320, 90, 4, 8, 0.7, "star");
+        banner(ctxApi, txt(ctxApi, "boostMaster"), "#ffd54f", 1.3);
+        if (d.locksLeft <= 0) {
+          triggerFinisher(d, ctxApi);
+        } else {
+          ensureReachableValves(d, ctxApi);
+        }
+        return true;
+      }
+
+      if (k === "hammer" || k === "ufo" || k === "belt_freeze") {
+        d.beltFreezeT = Math.max(d.beltFreezeT, 5.0);
+        d.fuseFreezeT = Math.max(d.fuseFreezeT, 5.0);
+        snapLocks(d, 1, BOMB_X, 525, ctxApi, false);
+        d.score += 200;
+        audioPlay(ctxApi, "factory_fuse", "gelo", { x: BOMB_X, combo: d.streak + 1 });
+        shake(ctxApi, 8);
+        shockwave(ctxApi, d, BOMB_X, 525, 250, "#40e0ff", 10);
+        burst(ctxApi, 270, 525, 28, ["#40e0ff", "#e0f7fa", "#ffffff", "#ffd54f"], 80, 260, 60, 3.5, 7.5, 0.65, "star");
+        banner(ctxApi, txt(ctxApi, "boostFreeze"), "#40e0ff", 1.3);
+        if (d.locksLeft <= 0) {
+          triggerFinisher(d, ctxApi);
+        } else {
+          ensureReachableValves(d, ctxApi);
+        }
+        return true;
+      }
+
+      if (k === "ad" || k === "free_defuse") {
+        d.timeLeft = Math.min(d.maxTime + 12, d.timeLeft + 5.0);
+        snapLocks(d, 2, BOMB_X, 420, ctxApi, true);
+        d.score += 300;
+        audioPlay(ctxApi, "factory_gear", "sp_combo", { x: BOMB_X, combo: d.streak + 1 });
+        shake(ctxApi, 10);
+        shockwave(ctxApi, d, BOMB_X, BOMB_Y, 240, "#69f0ae", 10);
+        burst(ctxApi, BOMB_X, BOMB_Y, 24, ["#69f0ae", "#ffd54f", "#ffffff"], 80, 280, 80, 4, 8, 0.6, "star");
+        banner(ctxApi, txt(ctxApi, "boostFree"), "#69f0ae", 1.3);
+        if (d.locksLeft <= 0) {
+          triggerFinisher(d, ctxApi);
+        } else {
+          ensureReachableValves(d, ctxApi);
+        }
+        return true;
+      }
+
+      return false;
+    },
+
+    applyRevive: function (d, ctxApi) {
+      if (!d) return false;
+      _activeState = d;
+      _lastCtxApi = ctxApi;
+
+      d.ended = false;
+      d.finishing = false;
+      d.timeLeft = Math.max(12.0, d.timeLeft);
+      d.fuseFreezeT = Math.max(d.fuseFreezeT, 2.0);
+      d.flashT = Math.max(d.flashT, 0.3);
+      clearMiniBombs(d, ctxApi);
+      ensureReachableValves(d, ctxApi);
+
+      audioPlay(ctxApi, "revive_save", "revive", { x: BOMB_X });
+      shockwave(ctxApi, d, BOMB_X, BOMB_Y, 310, "#ffd54f", 12);
+      shake(ctxApi, 10);
+      banner(ctxApi, txt(ctxApi, "reviveMsg"), "#ffd54f", 1.4);
+      return true;
+    }
+  };
+
+  /* ==========================================================================
+   * STUDIO CANVAS DRAWING HELPERS (CACHED GRADIENTS, ZERO PER-FRAME CHURN)
+   * ========================================================================== */
+  var _cfGradCache = null;
+  function ensureFactoryGradCache(ctx) {
+    if (_cfGradCache && _cfGradCache.ctx === ctx) return _cfGradCache;
+    var bgG = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    bgG.addColorStop(0, "#24140d");
+    bgG.addColorStop(0.5, "#3d2214");
+    bgG.addColorStop(1, "#1f100a");
+
+    var topShade = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    topShade.addColorStop(0, "rgba(18,9,4,0.45)");
+    topShade.addColorStop(0.28, "rgba(255,193,7,0.06)");
+    topShade.addColorStop(0.75, "rgba(18,9,4,0.28)");
+    topShade.addColorStop(1, "rgba(10,5,2,0.62)");
+
+    var pipeG = ctx.createLinearGradient(0, PEDESTAL_Y - 12, 0, PEDESTAL_Y + 18);
+    pipeG.addColorStop(0, "#ffd54f");
+    pipeG.addColorStop(0.5, "#b86b24");
+    pipeG.addColorStop(1, "#5d320d");
+
+    var baseG = ctx.createLinearGradient(170, PEDESTAL_Y - 22, 370, PEDESTAL_Y + 26);
+    baseG.addColorStop(0, "#ffe082");
+    baseG.addColorStop(0.45, "#c77822");
+    baseG.addColorStop(1, "#6d3b10");
+
+    var r = 27;
+    var rimG27 = ctx.createLinearGradient(-r, -r, r, r);
+    rimG27.addColorStop(0, "#fff59d");
+    rimG27.addColorStop(0.5, "#d4882a");
+    rimG27.addColorStop(1, "#6d3b10");
+
+    _cfGradCache = { ctx: ctx, bgG: bgG, topShade: topShade, pipeG: pipeG, baseG: baseG, rimG27: rimG27 };
+    return _cfGradCache;
+  }
+
+  function drawPedestal(ctx, d) {
+    var gc = ensureFactoryGradCache(ctx);
+    ctx.save();
+    /* Copper pipes feeding left/right into the central vault pedestal */
+    ctx.fillStyle = gc.pipeG;
+    roundRect(ctx, 56, PEDESTAL_Y - 4, 428, 16, 8, null);
+    ctx.fill();
+    ctx.strokeStyle = "#3b1c06";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    /* Pedestal base */
+    roundRect(ctx, 168, PEDESTAL_Y - 20, 204, 42, 16, null);
+    ctx.fillStyle = gc.baseG;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#fff3c4";
+    ctx.stroke();
+
+    /* Glowing amber caramel core vent */
+    var corePulse = 0.65 + 0.35 * Math.sin(d.t * 6);
+    var coreG = ctx.createRadialGradient(BOMB_X, PEDESTAL_Y + 2, 4, BOMB_X, PEDESTAL_Y + 2, 54);
+    coreG.addColorStop(0, "rgba(255,245,157," + (0.9 * corePulse).toFixed(2) + ")");
+    coreG.addColorStop(0.55, "rgba(255,152,0,0.65)");
+    coreG.addColorStop(1, "rgba(255,111,0,0)");
+    ctx.fillStyle = coreG;
+    ctx.beginPath();
+    ctx.ellipse(BOMB_X, PEDESTAL_Y + 2, 54, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPressureGauge(ctx, cx, cy, r, ratio, frozen, t) {
+    var gc = ensureFactoryGradCache(ctx);
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    /* Outer brass bezel */
+    ctx.fillStyle = gc.rimG27;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = frozen ? "#0d2a38" : "#1e120a";
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    /* Danger arc */
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = frozen ? "#40e0ff" : "#ff3d00";
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 6, -Math.PI * 0.15, Math.PI * 0.25);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ffd54f";
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 6, Math.PI * 0.75, Math.PI * 1.85);
+    ctx.stroke();
+
+    /* Needle */
+    var jitter = ratio > 0.72 && !frozen ? Math.sin(t * 28) * 0.08 : 0;
+    var ang = Math.PI * 0.75 + clamp(ratio, 0, 1) * Math.PI * 1.5 + jitter;
+    ctx.rotate(ang);
+    ctx.strokeStyle = frozen ? "#80f5ff" : "#ff5252";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.lineTo(r - 7, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffe082";
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawStreakDial(ctx, cx, cy, r, streak, nextWrenchAt, t) {
+    var gc = ensureFactoryGradCache(ctx);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = gc.rimG27;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#1d110a";
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    var mod = streak % 3;
+    var prog = streak > 0 && mod === 0 ? 1 : mod / 3;
+    if (prog > 0) {
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#69f0ae";
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 5, -Math.PI * 0.5, -Math.PI * 0.5 + prog * Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = streak >= 3 ? "#ffd54f" : "#ffffff";
+    ctx.font = "900 16px 'Lilita One', 'Fredoka', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("×" + streak, 0, 1);
+    ctx.restore();
+  }
+
+  function drawMascot(ctx, img, cx, cy, h, tilt, flipX) {
+    if (!imgReady(img)) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (tilt) ctx.rotate(tilt);
+    if (flipX) ctx.scale(-1, 1);
+    var w = h * (img.naturalWidth / img.naturalHeight);
+    ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+    ctx.restore();
+  }
+
+  function drawProceduralBomb(ctx, r, hit) {
+    var g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 6, 0, 0, r);
+    g.addColorStop(0, hit ? "#ffffff" : "#ff8a65");
+    g.addColorStop(0.55, "#c62828");
+    g.addColorStop(1, "#4e0d0d");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#ffd54f";
+    ctx.stroke();
+  }
+
+  function drawLockRing(ctx, d, imgs) {
+    for (var i = 0; i < d.locks.length; i++) {
+      var lk = d.locks[i];
+      if (lk.broken && lk.snapT <= 0) {
+        /* Subtle empty brass socket */
+        ctx.save();
+        ctx.globalAlpha = 0.38;
+        ctx.fillStyle = "#3e220c";
+        ctx.beginPath();
+        ctx.arc(lk.x, lk.y, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#69f0ae";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
+      ctx.save();
+      ctx.translate(lk.x, lk.y);
+      if (lk.broken) {
+        var sp = lk.snapT / 0.45;
+        ctx.globalAlpha = clamp(sp, 0, 1);
+        ctx.scale(1 + (1 - sp) * 0.75, 1 + (1 - sp) * 0.75);
+      } else {
+        var pulse = 1 + 0.08 * Math.sin(d.t * 5 + lk.idx * 0.7);
+        ctx.scale(pulse, pulse);
+      }
+
+      /* Golden padlock icon */
+      ctx.strokeStyle = lk.broken ? "#ffffff" : "#ffe082";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -5, 6, Math.PI, 0);
+      ctx.stroke();
+
+      var lockG = ctx.createLinearGradient(-9, -4, 9, 10);
+      lockG.addColorStop(0, "#fff59d");
+      lockG.addColorStop(0.5, "#ffb300");
+      lockG.addColorStop(1, "#a35b00");
+      roundRect(ctx, -9, -3, 18, 14, 4, null);
+      ctx.fillStyle = lockG;
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = "#4a2404";
+      ctx.stroke();
+
+      /* Keyhole */
+      ctx.fillStyle = "#3b1c06";
+      ctx.beginPath();
+      ctx.arc(0, 3, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(-1.1, 3, 2.2, 4.2);
+      ctx.restore();
+    }
+  }
+
+  function drawArenaStatusBar(ctx, d, ctxApi) {
+    var bx = 38;
+    var by = 316;
+    var bw = 464;
+    var bh = 32;
+
+    pill(ctx, bx, by, bw, bh, "rgba(26,14,6,0.9)", "#ffb300", 2.2, 16, ctxApi);
+
+    /* Locks remaining counter (left) */
+    ctx.save();
+    ctx.font = "900 15px 'Lilita One', 'Fredoka', Arial, sans-serif";
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffe082";
+    ctx.fillText("🔒 " + d.locksLeft + "/" + d.totalLocks, bx + 16, by + bh * 0.5 + 1);
+
+    /* Fuse Progress Bar (center) */
+    var barX = bx + 122;
+    var barW = 216;
+    var barY = by + 9;
+    var barH = 14;
+    roundRect(ctx, barX, barY, barW, barH, 7, ctxApi);
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fill();
+
+    var pct = clamp(d.timeLeft / Math.max(1, d.maxTime), 0, 1);
+    var fillW = Math.max(8, barW * pct);
+    var barG = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    if (d.fuseFreezeT > 0) {
+      barG.addColorStop(0, "#80f5ff");
+      barG.addColorStop(1, "#00b0ff");
+    } else if (pct < 0.25) {
+      barG.addColorStop(0, "#ff5252");
+      barG.addColorStop(1, "#ff9100");
+    } else {
+      barG.addColorStop(0, "#ffd54f");
+      barG.addColorStop(1, "#69f0ae");
+    }
+    roundRect(ctx, barX, barY, fillW, barH, 7, ctxApi);
+    ctx.fillStyle = barG;
+    ctx.fill();
+
+    /* Time readout (right) */
+    ctx.textAlign = "right";
+    if (d.fuseFreezeT > 0) {
+      ctx.fillStyle = "#80f5ff";
+      ctx.fillText("❄️ " + d.fuseFreezeT.toFixed(1) + "s", bx + bw - 14, by + bh * 0.5 + 1);
+    } else {
+      ctx.fillStyle = d.timeLeft <= 6 ? "#ff5252" : "#ffffff";
+      ctx.fillText("⏱ " + d.timeLeft.toFixed(1) + "s", bx + bw - 14, by + bh * 0.5 + 1);
+    }
+    ctx.restore();
+  }
+
+  function drawConveyorChassis(ctx, d) {
+    ctx.save();
+    roundRect(ctx, 14, 366, LOGICAL_W - 28, 316, 22, null);
+    ctx.fillStyle = "rgba(22,12,6,0.78)";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = d.beltFreezeT > 0 ? "#40e0ff" : "#c77822";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCogwheel(ctx, cx, cy, r, rot, freeze) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.fillStyle = freeze ? "#80deea" : "#d4882a";
+    ctx.strokeStyle = "#3b1c06";
+    ctx.lineWidth = 1.6;
+    var teeth = 8;
+    for (var i = 0; i < teeth; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI * 2) / teeth);
+      ctx.fillRect(-3, -r - 4, 6, 7);
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff59d";
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawConveyorBelt(ctx, belt, frozen, t) {
+    var y = belt.y;
+    var bx = BELT_X_MIN - 6;
+    var bw = BELT_X_MAX - BELT_X_MIN + 12;
+    var bh = 62;
+
+    ctx.save();
+    /* Belt rubber track */
+    roundRect(ctx, bx, y - bh * 0.5, bw, bh, 22, null);
+    var trackG = ctx.createLinearGradient(0, y - bh * 0.5, 0, y + bh * 0.5);
+    if (frozen) {
+      trackG.addColorStop(0, "#103a4a");
+      trackG.addColorStop(0.5, "#19586e");
+      trackG.addColorStop(1, "#0b2530");
+    } else {
+      trackG.addColorStop(0, "#241914");
+      trackG.addColorStop(0.5, "#3a2820");
+      trackG.addColorStop(1, "#1a110d");
+    }
+    ctx.fillStyle = trackG;
+    ctx.fill();
+
+    /* Moving tread chevrons clipped inside track */
+    ctx.save();
+    roundRect(ctx, bx + 4, y - bh * 0.5 + 4, bw - 8, bh - 8, 18, null);
+    ctx.clip();
+
+    ctx.strokeStyle = frozen ? "rgba(128,245,255,0.28)" : "rgba(255,193,7,0.22)";
+    ctx.lineWidth = 3;
+    var step = 36;
+    var startX = bx - step + ((belt.offset % step) + step) % step;
+    for (var tx = startX; tx < bx + bw + step; tx += step) {
+      ctx.beginPath();
+      if (belt.dir > 0) {
+        ctx.moveTo(tx - 8, y - 16);
+        ctx.lineTo(tx + 6, y);
+        ctx.lineTo(tx - 8, y + 16);
+      } else {
+        ctx.moveTo(tx + 8, y - 16);
+        ctx.lineTo(tx - 6, y);
+        ctx.lineTo(tx + 8, y + 16);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    /* Brushed brass top & bottom rails */
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = frozen ? "#40e0ff" : "#e59a32";
+    roundRect(ctx, bx, y - bh * 0.5, bw, bh, 22, null);
+    ctx.stroke();
+
+    /* Rotating brass cogwheel rollers at left/right ends */
+    drawCogwheel(ctx, BELT_X_MIN + 14, y, 16, belt.rollerRot, frozen);
+    drawCogwheel(ctx, BELT_X_MAX - 14, y, 16, belt.rollerRot, frozen);
+    ctx.restore();
+  }
+
+  function drawBeltItem(ctx, it, d, imgs, ctxApi) {
+    var popScale = it.popT > 0 ? (0.65 + 0.35 * (1 - it.popT / 0.28)) : 1;
+
+    if (it.kind === "candy") {
+      var cImg = imgs["c" + (it.candyIdx % 6)];
+      ctx.save();
+      ctx.translate(it.x, it.y);
+      ctx.scale(popScale, popScale);
+      ctx.globalAlpha = 0.92;
+      if (imgReady(cImg)) {
+        var sz = it.r * 2.05;
+        ctx.drawImage(cImg, -sz * 0.5, -sz * 0.5, sz, sz);
+      } else {
+        ctx.fillStyle = CANDY_COLS[it.candyIdx % CANDY_COLS.length];
+        ctx.beginPath();
+        ctx.arc(0, 0, it.r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (it.kind === "valve") {
+      var pulse = 1 + 0.065 * Math.sin(d.t * 6.5 + it.bobPhase);
+      ctx.save();
+      ctx.translate(it.x, it.y);
+      ctx.scale(popScale * pulse, popScale * pulse);
+
+      /* Bright golden aura halo */
+      var halo = ctx.createRadialGradient(0, 0, 8, 0, 0, it.r + 14);
+      halo.addColorStop(0, it.hitFlashT > 0 ? "rgba(255,255,255,0.9)" : "rgba(255,224,102,0.65)");
+      halo.addColorStop(0.65, "rgba(255,179,0,0.22)");
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, it.r + 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      /* Rotating golden gear teeth */
+      ctx.save();
+      ctx.rotate(it.rot);
+      ctx.fillStyle = it.hp >= 2 ? "#cfd8dc" : "#ffca28";
+      ctx.strokeStyle = "#4a2404";
+      ctx.lineWidth = 2;
+      for (var t = 0; t < 8; t++) {
+        ctx.save();
+        ctx.rotate((t * Math.PI * 2) / 8);
+        roundRect(ctx, -5, -it.r - 4, 10, 10, 2, null);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      /* Valve wheel disc */
+      var vG = ctx.createRadialGradient(-8, -8, 4, 0, 0, it.r - 2);
+      if (it.hitFlashT > 0) {
+        vG.addColorStop(0, "#ffffff");
+        vG.addColorStop(1, "#ffd54f");
+      } else if (it.hp >= 2) {
+        vG.addColorStop(0, "#ffffff");
+        vG.addColorStop(0.45, "#b0bec5");
+        vG.addColorStop(1, "#546e7a");
+      } else {
+        vG.addColorStop(0, "#fff9c4");
+        vG.addColorStop(0.5, "#ffd54f");
+        vG.addColorStop(1, "#e65100");
+      }
+      ctx.fillStyle = vG;
+      ctx.beginPath();
+      ctx.arc(0, 0, it.r - 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = it.hp >= 2 ? "#eceff1" : "#fff8e1";
+      ctx.stroke();
+
+      /* Cross-bar spokes */
+      ctx.save();
+      ctx.rotate(it.rot * 0.5);
+      ctx.strokeStyle = "#5d2e07";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-14, 0); ctx.lineTo(14, 0);
+      ctx.moveTo(0, -14); ctx.lineTo(0, 14);
+      ctx.stroke();
+      ctx.fillStyle = "#69f0ae";
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      /* Armored 2x badge or DESARMAR tag */
+      if (it.hp >= 2) {
+        pill(ctx, -18, -it.r - 12, 36, 17, "#263238", "#fff59d", 1.8, 8, ctxApi);
+        ctx.fillStyle = "#ffe082";
+        ctx.font = "900 11px 'Lilita One', Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🛡️ 2×", 0, -it.r - 3);
+      } else {
+        pill(ctx, -31, it.r - 4, 62, 16, "rgba(27,14,4,0.92)", "#ffd54f", 1.5, 8, ctxApi);
+        ctx.fillStyle = "#fff59d";
+        ctx.font = "900 9.5px 'Lilita One', Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(txt(ctxApi, "defuseTag"), 0, it.r + 4.5);
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (it.kind === "wrench") {
+      var wPulse = 1 + 0.09 * Math.sin(d.t * 8);
+      ctx.save();
+      ctx.translate(it.x, it.y);
+      ctx.scale(popScale * wPulse, popScale * wPulse);
+
+      var wHalo = ctx.createRadialGradient(0, 0, 8, 0, 0, it.r + 16);
+      wHalo.addColorStop(0, "rgba(105,240,174,0.75)");
+      wHalo.addColorStop(0.6, "rgba(255,213,79,0.3)");
+      wHalo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = wHalo;
+      ctx.beginPath();
+      ctx.arc(0, 0, it.r + 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      var crateG = ctx.createLinearGradient(-24, -24, 24, 24);
+      crateG.addColorStop(0, "#fff59d");
+      crateG.addColorStop(0.5, "#ffb300");
+      crateG.addColorStop(1, "#00c853");
+      roundRect(ctx, -24, -24, 48, 48, 12, null);
+      ctx.fillStyle = crateG;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+
+      ctx.fillStyle = "#1b3b18";
+      ctx.font = "900 22px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🔧", 0, -1);
+
+      pill(ctx, -34, it.r - 4, 68, 16, "rgba(10,40,18,0.94)", "#69f0ae", 1.6, 8, ctxApi);
+      ctx.fillStyle = "#b9f6ca";
+      ctx.font = "900 9.5px 'Lilita One', Arial, sans-serif";
+      ctx.fillText(txt(ctxApi, "wrenchTag"), 0, it.r + 4.5);
+      ctx.restore();
+      return;
+    }
+
+    /* Red Striped Hazard Mini-Bomb */
+    var mPulse = 1 + 0.05 * Math.sin(d.t * 9 + it.bobPhase);
+    ctx.save();
+    ctx.translate(it.x, it.y);
+    ctx.scale(popScale * mPulse, popScale * mPulse);
+
+    var mHalo = ctx.createRadialGradient(0, 0, 8, 0, 0, it.r + 11);
+    mHalo.addColorStop(0, "rgba(255,23,68,0.58)");
+    mHalo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = mHalo;
+    ctx.beginPath();
+    ctx.arc(0, 0, it.r + 11, 0, Math.PI * 2);
+    ctx.fill();
+
+    /* Bomb body */
+    var mG = ctx.createRadialGradient(-7, -7, 4, 0, 0, it.r - 2);
+    mG.addColorStop(0, "#ff5252");
+    mG.addColorStop(0.6, "#b71c1c");
+    mG.addColorStop(1, "#210606");
+    ctx.fillStyle = mG;
+    ctx.beginPath();
+    ctx.arc(0, 0, it.r - 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    /* Hazard stripes */
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, it.r - 3, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = "rgba(255,235,59,0.55)";
+    ctx.lineWidth = 5;
+    for (var st = -28; st <= 28; st += 16) {
+      ctx.beginPath();
+      ctx.moveTo(st - 14, -26);
+      ctx.lineTo(st + 14, 26);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = "#ff8a80";
+    ctx.beginPath();
+    ctx.arc(0, 0, it.r - 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    /* Fuse + spark */
+    ctx.strokeStyle = "#d7ccc8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(4, -it.r + 4);
+    ctx.quadraticCurveTo(12, -it.r - 7, 16, -it.r - 4);
+    ctx.stroke();
+    ctx.fillStyle = "#ffeb3b";
+    ctx.beginPath();
+    ctx.arc(16, -it.r - 4, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    /* Hazard icon */
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 18px 'Lilita One', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("💣", 0, 2);
+    ctx.restore();
+  }
+
+  function drawWrenchBolt(ctx, bolt) {
+    ctx.save();
+    ctx.translate(bolt.x, bolt.y);
+    ctx.rotate(bolt.rot);
+
+    var glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
+    glow.addColorStop(0, "#ffffff");
+    glow.addColorStop(0.5, bolt.isWrench ? "#69f0ae" : "#ffd54f");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = bolt.isWrench ? "#b9f6ca" : "#fff59d";
+    ctx.fillRect(-10, -3.5, 20, 7);
+    ctx.beginPath();
+    ctx.arc(-9, 0, 5.5, 0, Math.PI * 2);
+    ctx.arc(9, 0, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  window.SWEETRY_MODES.candy_factory = CandyFactoryMode;
+})();

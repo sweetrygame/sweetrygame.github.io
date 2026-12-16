@@ -1,0 +1,97 @@
+/* ============================================================================
+ * Sweetry — Service Worker (PWA Offline-First)
+ * ============================================================================ */
+const CACHE_NAME = 'sweetry-0d1e11aa72';   // no APK o update-game troca por hash do conteúdo; aqui (PWA) trocar a cada release
+const PRECACHE_URLS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './assets/dv_i18n.js',
+  './assets/logo_sweetry_aaa.png',
+  './assets/fonts/fredoka-700-latin.woff2',
+  './assets/fonts/fredoka-700-latin-ext.woff2',
+  './assets/fonts/lilita-one-latin.woff2',
+  './assets/fonts/lilita-one-latin-ext.woff2',
+  './assets/fonts/nunito-latin.woff2',
+  './assets/fonts/nunito-latin-ext.woff2',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/icons/icon-maskable-512.png',
+  './assets/icons/mascot_badge_aaa.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch (_) {
+    return;
+  }
+
+  // Nunca intercepta requisições cross-origin (Supabase, OAuth, APIs externas)
+  if (url.origin !== self.location.origin) return;
+
+  // Navegações: Network-First com fallback para index.html em cache
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  // U11: código e dados (js/json) em stale-while-revalidate: responde do cache e já busca a versão nova
+  if (/\.(js|json)$/.test(url.pathname)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) => cache.match(req).then((cached) => {
+        const net = fetch(req).then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') cache.put(req, res.clone()).catch(() => {});
+          return res;
+        });
+        if (cached) { event.waitUntil(net.catch(() => {})); return cached; }
+        return net;
+      }))
+    );
+    return;
+  }
+
+  // Assets estáticos same-origin: Cache-First com cache incremental
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      });
+    })
+  );
+});
