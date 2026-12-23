@@ -1,0 +1,153 @@
+/* ============================================================================
+ * Sweetry — Atualização instantânea (OTA) via Capgo self-hosted
+ * - Confirma o bundle atual logo no início (notifyAppReady): se um bundle OTA
+ *   quebrar antes disso, o plugin volta sozinho para a versão anterior.
+ * - Busca https://sweetrygame.github.io/ota/manifest.json, baixa em segundo plano
+ *   e só aplica na PRÓXIMA ABERTURA do app (nunca no meio de uma fase).
+ * - Cada bundle vale só para o versionCode nativo listado no manifest.
+ * O scripts/ota-pack.js reescreve WEB_BUNDLE em cada bundle OTA.
+ * ============================================================================ */
+(function () {
+  var WEB_BUNDLE = '1.0.10-ota5';
+  var MANIFEST_URL = 'https://sweetrygame.github.io/ota/manifest.json';
+  var RECHECK_MS = 30 * 60 * 1000;
+  var C = window.Capacitor;
+  var P = C && C.Plugins;
+  var U = P && P.CapacitorUpdater;
+  var native = !!(C && typeof C.isNativePlatform === 'function' && C.isNativePlatform());
+  var st = { web: WEB_BUNDLE, bundle: 'builtin', native: '', build: '', state: 'idle', err: '' };
+  window.DV_OTA = st;
+
+  function label() {
+    try {
+      var el = document.querySelector('.f1-boot-ver');
+      if (!el) return;
+      var base = WEB_BUNDLE.split('-')[0];
+      var tagSrc = st.bundle !== 'builtin' && st.bundle ? st.bundle : WEB_BUNDLE;
+      var tag = tagSrc.indexOf('-') > 0 ? ' · ' + tagSrc.split('-').slice(1).join('-') : '';
+      el.textContent = 'Sweetry v' + (st.native || base) + tag;
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', label); else label();
+  if (!native || !U) return;
+
+  try { U.notifyAppReady(); } catch (e) {}
+
+  function failed() { try { return JSON.parse(localStorage.getItem('dv_ota_failed') || '[]'); } catch (e) { return []; } }
+  function markFailed(v) {
+    try { var a = failed(); if (v && a.indexOf(v) < 0) { a.push(v); localStorage.setItem('dv_ota_failed', JSON.stringify(a.slice(-10))); } } catch (e) {}
+  }
+  try { U.addListener('updateFailed', function (e) { markFailed(e && e.bundle && e.bundle.version); }); } catch (e) {}
+
+  // Aplica na ABERTURA do app o bundle baixado na sessão anterior (antes do jogador tocar em nada).
+  // Não usamos next(): no Capgo ele aplica ao ir para segundo plano, o que recarregaria uma fase em andamento.
+  var PEND_KEY = 'dv_ota_pending';
+  function getPending() { try { return JSON.parse(localStorage.getItem(PEND_KEY) || 'null'); } catch (e) { return null; } }
+  function clearPending() { try { localStorage.removeItem(PEND_KEY); } catch (e) {} }
+  (function applyPending() {
+    var p = getPending();
+    if (!p || !p.id) return;
+    st.state = 'applying';
+    clearPending();                     // uma tentativa só: se o bundle novo quebrar, o Capgo volta sozinho e não repetimos
+    // Troca rápida e discreta: tela escondida (fica só o fundo escuro do app) e sons do jogo em silêncio até recarregar
+    window._dvSilenced = true;
+    try { document.documentElement.style.visibility = 'hidden'; } catch (e) {}
+    function undo(e) {
+      if (p.id !== 'builtin') markFailed(p.version);
+      st.state = 'idle'; st.err = String((e && e.message) || e || '');
+      try { location.reload(); } catch (_) {}   // a página antiga foi interrompida: recarrega limpa na versão atual
+    }
+    try {
+      var pr = p.id === 'builtin' ? U.reset({ toLastSuccessful: false }) : U.set({ id: p.id });   // recarrega o WebView
+      if (pr && pr.catch) pr.catch(undo);
+    } catch (e) { undo(e); return; }
+    // Para de carregar o jogo antigo (imagens, sons, scripts): libera CPU e rede para o bundle novo abrir rápido
+    try { window.stop(); } catch (e) {}
+  })();
+
+  var lastCheck = 0;
+  async function check() {
+    if (st.state === 'checking' || st.state === 'applying' || Date.now() - lastCheck < 60000) return;
+    lastCheck = Date.now();
+    st.state = 'checking'; st.err = '';
+    try {
+      if (P.App && P.App.getInfo) {
+        var info = await P.App.getInfo();
+        st.native = String(info.version || ''); st.build = String(info.build || '');
+      }
+      var cur = await U.current();
+      var b = cur && cur.bundle;
+      st.bundle = (b && b.id && b.id !== 'builtin' && b.version) ? String(b.version) : 'builtin';
+      label();
+      // Limpeza: bundles que falharam ficam no disco (autoDeleteFailed=false, para nunca apagar arquivos de uma
+      // página ainda carregando); aqui eles são apagados com segurança e nunca mais baixados.
+      try {
+        var all = ((await U.list()) || {}).bundles || [];
+        for (var i = 0; i < all.length; i++) {
+          if (all[i].status === 'error' && (!b || all[i].id !== b.id)) { markFailed(all[i].version); try { await U.delete({ id: all[i].id }); } catch (e) {} }
+        }
+      } catch (e) {}
+      if (!st.build) throw new Error('sem versionCode nativo');
+
+      var r = await fetch(MANIFEST_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('manifest HTTP ' + r.status);
+      var m = await r.json();
+      var t = m && m.targets && m.targets[st.build];
+      // Libera espaço: apaga bundles antigos que não são o atual nem o alvo do manifest (ex.: depois de uma volta de emergência)
+      try {
+        var keep = t && t.version;
+        var olds = ((await U.list()) || {}).bundles || [];
+        for (var j = 0; j < olds.length; j++) {
+          if ((!b || olds[j].id !== b.id) && olds[j].version !== keep) { try { await U.delete({ id: olds[j].id }); } catch (e) {} }
+        }
+      } catch (e) {}
+      if (!t || !t.version) { st.state = 'none'; return; }
+
+      var curVer = st.bundle === 'builtin' ? WEB_BUNDLE : st.bundle;
+      if (t.version === curVer) { st.state = 'uptodate'; return; }
+
+      // Volta de emergência para o jogo que veio na loja (versão sem sufixo: "1.0.9", mesmo dentro de um bundle "1.0.9-ota4")
+      if (t.version === WEB_BUNDLE.split('-')[0]) {
+        localStorage.setItem(PEND_KEY, JSON.stringify({ id: 'builtin', version: t.version }));
+        st.state = 'ready:builtin'; return;
+      }
+      if (failed().indexOf(t.version) >= 0) { st.state = 'skip-failed:' + t.version; return; }
+      var SAFE = /^https:\/\/sweetrygame\.github\.io\//;
+
+      var list = await U.list();
+      var have = ((list && list.bundles) || []).filter(function (x) { return x.version === t.version && x.status !== 'error'; })[0];
+      var nb = have;
+      if (!nb && t.files_url) {
+        // Atualização parcial: só baixa os arquivos que mudaram. O Capgo reaproveita (por hash SHA-256) tudo que já
+        // existe no jogo da loja ou em bundles anteriores; cada arquivo baixado é conferido pelo hash.
+        if (!SAFE.test(t.files_url)) throw new Error('lista de arquivos com url inválida');
+        var fr = await fetch(t.files_url + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!fr.ok) throw new Error('lista de arquivos HTTP ' + fr.status);
+        var files = await fr.json();
+        if (!Array.isArray(files) || !files.length) throw new Error('lista de arquivos vazia');
+        for (var k = 0; k < files.length; k++) {
+          var f = files[k];
+          if (!f || !f.file_name || !/^[0-9a-f]{64}$/.test(f.file_hash || '') || !SAFE.test(f.download_url || '')) throw new Error('lista de arquivos inválida');
+        }
+        nb = await U.download({ url: t.files_url, version: t.version, manifest: files });
+      } else if (!nb) {
+        if (!t.url || !SAFE.test(t.url)) throw new Error('url do bundle inválida');
+        nb = await U.download({ url: t.url, version: t.version, checksum: t.checksum });
+      }
+      localStorage.setItem(PEND_KEY, JSON.stringify({ id: nb.id, version: t.version }));
+      st.state = 'ready:' + t.version;
+    } catch (e) {
+      st.state = 'error'; st.err = String((e && e.message) || e);
+    }
+  }
+
+  window.addEventListener('load', function () { setTimeout(check, 8000); });
+  try {
+    if (P.App && P.App.addListener) {
+      P.App.addListener('appStateChange', function (s) {
+        if (s && s.isActive && Date.now() - lastCheck > RECHECK_MS) check();
+      });
+    }
+  } catch (e) {}
+  st.check = function () { lastCheck = 0; return check(); };
+})();
