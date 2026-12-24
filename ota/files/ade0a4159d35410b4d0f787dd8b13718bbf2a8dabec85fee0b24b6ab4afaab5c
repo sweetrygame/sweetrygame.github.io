@@ -1,0 +1,3219 @@
+/* ============================================================================
+ * Sweetry — Core Shared Economy, Lives, Boosters, IAP & Rewarded Ad Bridge
+ * Exposes window.SWEETRY_ECO and initializes window.SWEETRY_MODES registry.
+ * ============================================================================ */
+(function () {
+  "use strict";
+
+  window.SWEETRY_MODES = window.SWEETRY_MODES || {};
+
+  if (window.SWEETRY_ECO) return;
+
+  var KEY_COINS = "cm3_coins";
+  var KEY_GEMS = "cm3_gems";
+  var KEY_INV = "cm3_inv";
+  var KEY_LIVES = "cm3_lives";
+  var KEY_INF_UNTIL = "cm3_inf_lives_until";
+  var KEY_PROG = "cm3_arcade_prog";
+  var KEY_DAILY = "cm3_arcade_daily";
+  var KEY_BAL_TS = "cm3_bal_ts";
+
+  var DEFAULT_COINS = 500;
+  var DEFAULT_GEMS = 50;
+  var LIFE_MAX = 5;
+  var LIFE_MS = 20 * 60 * 1000;
+  var DEFAULT_INV = {
+    hammer: 2,
+    cross: 1,
+    colorbomb: 1,
+    ufo: 1,
+    shuffle: 1,
+    moves5: 1,
+    pgstriped: 2,
+    pgcolor: 1
+  };
+
+  var MODE_IDS = ["lava_rescue", "pin_vault", "neon_boss", "candy_factory"];
+  var MODE_REWARDS = {
+    lava_rescue: 150,
+    pin_vault: 150,
+    neon_boss: 200,
+    candy_factory: 175
+  };
+
+  var _pendingReason = "";
+  var _hooked = false;
+  var _adPreviewTimer = 0;
+
+  function safeStorageGet(k) {
+    try {
+      return window.localStorage ? window.localStorage.getItem(k) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function safeStorageSet(k, v) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(k, String(v));
+    } catch (_) {}
+  }
+
+  function safeStorageRemove(k) {
+    try {
+      if (window.localStorage) window.localStorage.removeItem(k);
+    } catch (_) {}
+  }
+
+  function clampInt(val, min, max) {
+    var n = Math.floor(Number(val));
+    if (!isFinite(n)) n = 0;
+    if (min != null && n < min) n = min;
+    if (max != null && n > max) n = max;
+    return n;
+  }
+
+  function isPtLang() {
+    try {
+      if (window.DV_I18N && typeof window.DV_I18N.get === "function") {
+        return String(window.DV_I18N.get() || "").toLowerCase().indexOf("pt") === 0;
+      }
+      var ls = String(safeStorageGet("cm3_lang") || "").toLowerCase();
+      if (ls) return ls.indexOf("pt") === 0;
+    } catch (_) {}
+    var nav = String((typeof navigator !== "undefined" && navigator.language) || "pt").toLowerCase();
+    return nav.indexOf("pt") === 0;
+  }
+
+  function rawGetCoins() {
+    var v = safeStorageGet(KEY_COINS);
+    if (v == null || v === "") return DEFAULT_COINS;
+    var n = Number(v);
+    return isFinite(n) ? Math.max(0, Math.floor(n)) : DEFAULT_COINS;
+  }
+
+  function rawGetGems() {
+    var v = safeStorageGet(KEY_GEMS);
+    if (v == null || v === "") return DEFAULT_GEMS;
+    var n = Number(v);
+    return isFinite(n) ? Math.max(0, Math.floor(n)) : DEFAULT_GEMS;
+  }
+
+  function rawGetInv() {
+    try {
+      var raw = safeStorageGet(KEY_INV);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    var copy = {};
+    Object.keys(DEFAULT_INV).forEach(function (k) { copy[k] = DEFAULT_INV[k]; });
+    return copy;
+  }
+
+  function rawHasInfLives() {
+    if (typeof window.hasInfLives === "function") {
+      try { return !!window.hasInfLives(); } catch (_) {}
+    }
+    var until = Number(safeStorageGet(KEY_INF_UNTIL) || 0);
+    return isFinite(until) && until > Date.now();
+  }
+
+  function rawGetLivesObj() {
+    if (typeof window.lives === "function") {
+      try {
+        var res = window.lives();
+        if (res && typeof res.n === "number") return res;
+      } catch (_) {}
+    }
+    var s = null;
+    try {
+      var raw = safeStorageGet(KEY_LIVES);
+      if (raw) s = JSON.parse(raw);
+    } catch (_) {}
+    if (!s || typeof s.n !== "number") {
+      s = { n: LIFE_MAX, t: Date.now() };
+    }
+    if (s.n < LIFE_MAX) {
+      var g = Math.floor((Date.now() - (Number(s.t) || Date.now())) / LIFE_MS);
+      if (g > 0) {
+        s.n = Math.min(LIFE_MAX, s.n + g);
+        s.t = s.n >= LIFE_MAX ? Date.now() : (s.t + g * LIFE_MS);
+        safeStorageSet(KEY_LIVES, JSON.stringify(s));
+      }
+    }
+    return s;
+  }
+
+  function syncCoinPills(coins) {
+    var c = clampInt(coins == null ? rawGetCoins() : coins, 0);
+    var formatted = String(c);
+    try {
+      if (typeof window.dvLoc === "function") {
+        formatted = c.toLocaleString(window.dvLoc());
+      } else {
+        formatted = c.toLocaleString();
+      }
+    } catch (_) {}
+
+    if (typeof document === "undefined") return;
+    var nodes = document.querySelectorAll("[data-sweetry-coins], #dv-ah-coins-val, #dv-ap-coins-val");
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].textContent = formatted;
+    }
+  }
+
+  function syncResourcePills(coins, gems, livesCount, infLives) {
+    syncCoinPills(coins);
+    if (typeof document === "undefined") return;
+
+    var g = clampInt(gems == null ? rawGetGems() : gems, 0);
+    var gFmt = String(g);
+    try {
+      gFmt = typeof window.dvLoc === "function" ? g.toLocaleString(window.dvLoc()) : g.toLocaleString();
+    } catch (_) {}
+    var gNodes = document.querySelectorAll("[data-sweetry-gems], #dv-ah-gems-val, #dv-ap-gems-val");
+    for (var i = 0; i < gNodes.length; i++) {
+      gNodes[i].textContent = gFmt;
+    }
+
+    var inf = infLives == null ? rawHasInfLives() : !!infLives;
+    var lv = livesCount == null ? rawGetLivesObj().n : clampInt(livesCount, 0);
+    var lTxt = inf ? "∞" : (lv + "/" + LIFE_MAX);
+    var lNodes = document.querySelectorAll("[data-sweetry-lives], #dv-ah-lives-val, #dv-ap-lives-val");
+    for (var j = 0; j < lNodes.length; j++) {
+      lNodes[j].textContent = lTxt;
+    }
+  }
+
+  function emitEconomy(type, coins, delta, reason, extra) {
+    var curCoins = coins == null ? getCoins() : coins;
+    var curGems = getGems();
+    var inf = rawHasInfLives();
+    var curLives = rawGetLivesObj().n;
+    syncResourcePills(curCoins, curGems, curLives, inf);
+
+    if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
+    var detail = {
+      type: type || "coins",
+      coins: curCoins,
+      delta: delta || 0,
+      reason: reason || "update",
+      gems: curGems,
+      lives: curLives,
+      infLives: inf,
+      boosters: getBoosters(),
+      ts: Date.now()
+    };
+    if (extra && typeof extra === "object") {
+      Object.keys(extra).forEach(function (k) { detail[k] = extra[k]; });
+    }
+    try {
+      window.dispatchEvent(new CustomEvent("sweetry:economy", { detail: detail }));
+    } catch (_) {
+      try {
+        var ev = document.createEvent("CustomEvent");
+        ev.initCustomEvent("sweetry:economy", false, false, detail);
+        window.dispatchEvent(ev);
+      } catch (_e) {}
+    }
+  }
+
+  function installEconomyHooks() {
+    if (_hooked || typeof window === "undefined") return;
+    _hooked = true;
+
+    if (typeof window.setCoins === "function" && !window.setCoins.__sweetryWrapped) {
+      var origSetCoins = window.setCoins;
+      var wrappedSetCoins = function () {
+        var prev = rawGetCoins();
+        var res = origSetCoins.apply(this, arguments);
+        var next = rawGetCoins();
+        var reason = _pendingReason || "game";
+        emitEconomy("coins", next, next - prev, reason);
+        return res;
+      };
+      wrappedSetCoins.__sweetryWrapped = true;
+      window.setCoins = wrappedSetCoins;
+    }
+
+    if (typeof window.setGems === "function" && !window.setGems.__sweetryWrapped) {
+      var origSetGems = window.setGems;
+      var wrappedSetGems = function () {
+        var prev = rawGetGems();
+        var res = origSetGems.apply(this, arguments);
+        var next = rawGetGems();
+        emitEconomy("gems", rawGetCoins(), 0, _pendingReason || "gems", { gems: next, gemsDelta: next - prev });
+        return res;
+      };
+      wrappedSetGems.__sweetryWrapped = true;
+      window.setGems = wrappedSetGems;
+    }
+
+    if (typeof window.setInv === "function" && !window.setInv.__sweetryWrapped) {
+      var origSetInv = window.setInv;
+      var wrappedSetInv = function () {
+        var res = origSetInv.apply(this, arguments);
+        emitEconomy("boosters", rawGetCoins(), 0, "boosters");
+        return res;
+      };
+      wrappedSetInv.__sweetryWrapped = true;
+      window.setInv = wrappedSetInv;
+    }
+
+    if (typeof window.spendLife === "function" && !window.spendLife.__sweetryWrapped) {
+      var origSpendLife = window.spendLife;
+      var wrappedSpendLife = function () {
+        var res = origSpendLife.apply(this, arguments);
+        emitEconomy("lives", rawGetCoins(), 0, "spend_life");
+        return res;
+      };
+      wrappedSpendLife.__sweetryWrapped = true;
+      window.spendLife = wrappedSpendLife;
+    }
+
+    if (typeof window.addInfLives === "function" && !window.addInfLives.__sweetryWrapped) {
+      var origAddInf = window.addInfLives;
+      var wrappedAddInf = function () {
+        var res = origAddInf.apply(this, arguments);
+        emitEconomy("lives", rawGetCoins(), 0, "inf_lives");
+        return res;
+      };
+      wrappedAddInf.__sweetryWrapped = true;
+      window.addInfLives = wrappedAddInf;
+    }
+  }
+
+  installEconomyHooks();
+
+  /* ==========================================================================
+   * COINS, GEMS, LIVES & BOOSTERS API
+   * ========================================================================== */
+  function getCoins() {
+    installEconomyHooks();
+    if (typeof window.getCoins === "function") {
+      try {
+        return clampInt(window.getCoins(), 0);
+      } catch (_) {}
+    }
+    return rawGetCoins();
+  }
+
+  function setCoins(val, reason) {
+    installEconomyHooks();
+    var target = clampInt(val, 0);
+    var prev = getCoins();
+    _pendingReason = reason || "arcade";
+    try {
+      if (typeof window.setCoins === "function") {
+        window.setCoins(target);
+      } else {
+        safeStorageSet(KEY_COINS, String(target));
+        safeStorageSet(KEY_BAL_TS, String(Date.now()));
+        if (typeof window.renderRes === "function") {
+          try { window.renderRes(); } catch (_) {}
+        }
+        emitEconomy("coins", target, target - prev, _pendingReason);
+      }
+    } finally {
+      _pendingReason = "";
+    }
+    return getCoins();
+  }
+
+  function addCoins(delta, reason) {
+    var d = Math.floor(Number(delta) || 0);
+    return setCoins(getCoins() + d, reason || (d >= 0 ? "arcade_reward" : "arcade_spend"));
+  }
+
+  function spendCoins(amount, reason) {
+    var cost = clampInt(amount, 0);
+    if (cost <= 0) return true;
+    var cur = getCoins();
+    if (cur < cost) return false;
+    setCoins(cur - cost, reason || "arcade_spend");
+    return true;
+  }
+
+  function getGems() {
+    installEconomyHooks();
+    if (typeof window.getGems === "function") {
+      try {
+        return clampInt(window.getGems(), 0);
+      } catch (_) {}
+    }
+    return rawGetGems();
+  }
+
+  function setGems(val, reason) {
+    installEconomyHooks();
+    var target = clampInt(val, 0);
+    _pendingReason = reason || "gems";
+    try {
+      if (typeof window.setGems === "function") {
+        window.setGems(target);
+      } else {
+        safeStorageSet(KEY_GEMS, String(target));
+        safeStorageSet(KEY_BAL_TS, String(Date.now()));
+        if (typeof window.renderRes === "function") {
+          try { window.renderRes(); } catch (_) {}
+        }
+        emitEconomy("gems", getCoins(), 0, _pendingReason, { gems: target });
+      }
+    } finally {
+      _pendingReason = "";
+    }
+    return getGems();
+  }
+
+  function addGems(delta, reason) {
+    return setGems(getGems() + Math.floor(Number(delta) || 0), reason || "gems_reward");
+  }
+
+  function spendGems(amount, reason) {
+    installEconomyHooks();
+    var cost = clampInt(amount, 0);
+    if (cost <= 0) return true;
+    var cur = getGems();
+    if (cur < cost) return false;
+    setGems(cur - cost, reason || "gems_spend");
+    return true;
+  }
+
+  function hasInfLives() {
+    return rawHasInfLives();
+  }
+
+  function getLives() {
+    return clampInt(rawGetLivesObj().n, 0);
+  }
+
+  function spendLife() {
+    installEconomyHooks();
+    if (hasInfLives()) {
+      emitEconomy("lives", getCoins(), 0, "inf_life_play");
+      return true;
+    }
+    if (typeof window.spendLife === "function") {
+      var ok = !!window.spendLife();
+      if (typeof window.renderHearts === "function") {
+        try { window.renderHearts(); } catch (_) {}
+      }
+      return ok;
+    }
+    var s = rawGetLivesObj();
+    if (s.n <= 0) return false;
+    var full = s.n >= LIFE_MAX;
+    s.n -= 1;
+    if (full) s.t = Date.now();
+    safeStorageSet(KEY_LIVES, JSON.stringify(s));
+    emitEconomy("lives", getCoins(), 0, "spend_life");
+    return true;
+  }
+
+  function addLife(n) {
+    installEconomyHooks();
+    var inc = Math.max(1, Math.floor(Number(n) || 1));
+    var s = rawGetLivesObj();
+    var nextN = Math.min(LIFE_MAX, s.n + inc);
+    var nextObj = { n: nextN, t: nextN >= LIFE_MAX ? Date.now() : s.t };
+    safeStorageSet(KEY_LIVES, JSON.stringify(nextObj));
+    if (typeof window.renderHearts === "function") {
+      try { window.renderHearts(); } catch (_) {}
+    }
+    emitEconomy("lives", getCoins(), 0, "add_life");
+    return nextN;
+  }
+
+  function addInfLives(mins) {
+    installEconomyHooks();
+    var m = Math.max(1, Math.floor(Number(mins) || 10));
+    if (typeof window.addInfLives === "function") {
+      window.addInfLives(m);
+      return true;
+    }
+    var cur = Number(safeStorageGet(KEY_INF_UNTIL) || 0);
+    var base = Math.max(Date.now(), Math.min(Date.now() + 24 * 3600 * 1000, isFinite(cur) ? cur : 0));
+    safeStorageSet(KEY_INF_UNTIL, String(base + m * 60000));
+    safeStorageSet("cm3_inf_lives_refill", "1");
+    emitEconomy("lives", getCoins(), 0, "inf_lives");
+    return true;
+  }
+
+  function refillLivesWithGems(cost) {
+    var gemCost = cost == null ? 30 : clampInt(cost, 1);
+    if (hasInfLives() || getLives() >= LIFE_MAX) return true;
+    if (!spendGems(gemCost, "life_refill")) return false;
+    safeStorageSet(KEY_LIVES, JSON.stringify({ n: LIFE_MAX, t: Date.now() }));
+    if (typeof window.renderHearts === "function") {
+      try { window.renderHearts(); } catch (_) {}
+    }
+    emitEconomy("lives", getCoins(), 0, "life_refill");
+    return true;
+  }
+
+  function getBoosters() {
+    installEconomyHooks();
+    if (typeof window.getInv === "function") {
+      try {
+        return Object.assign({}, window.getInv());
+      } catch (_) {}
+    }
+    return rawGetInv();
+  }
+
+  function getBoosterCount(id) {
+    var inv = getBoosters();
+    return clampInt(inv[id], 0);
+  }
+
+  function addBooster(id, count) {
+    installEconomyHooks();
+    var n = Math.floor(Number(count) || 1);
+    if (!id || n === 0) return getBoosterCount(id);
+    if (typeof window.addInv === "function") {
+      window.addInv(id, n);
+    } else {
+      var inv = rawGetInv();
+      inv[id] = clampInt((inv[id] || 0) + n, 0);
+      safeStorageSet(KEY_INV, JSON.stringify(inv));
+      safeStorageSet(KEY_BAL_TS, String(Date.now()));
+      emitEconomy("boosters", getCoins(), 0, "booster_add");
+    }
+    return getBoosterCount(id);
+  }
+
+  function useBooster(id) {
+    installEconomyHooks();
+    if (!id) return false;
+    if (typeof window.useInv === "function") {
+      return !!window.useInv(id);
+    }
+    var inv = rawGetInv();
+    if ((inv[id] || 0) <= 0) return false;
+    inv[id]--;
+    safeStorageSet(KEY_INV, JSON.stringify(inv));
+    safeStorageSet(KEY_BAL_TS, String(Date.now()));
+    emitEconomy("boosters", getCoins(), 0, "booster_use");
+    return true;
+  }
+
+  /* ==========================================================================
+   * IAP & REWARDED AD BRIDGE (Native Google Play / AdMob + Web Preview)
+   * ========================================================================== */
+  function isNativeApp() {
+    return !!window.DV_NATIVE;
+  }
+
+  function getIapCatalog() {
+    var iap = window.DV_IAP;
+    var pt = isPtLang();
+    var nm = window.DV_I18N && DV_I18N.pick || function (p, e) { return pt ? p : e; };
+    var gemPacks;
+    if (iap && typeof iap.getGemPackCatalog === "function") {
+      gemPacks = iap.getGemPackCatalog();
+    } else {
+      gemPacks = [
+        { key: "GEMS_100", name: nm("Punhado de Gemas", "Gem Handful"), gems: 100, tag: "", price: pt ? "R$ 10,99" : "$ 1.99", canPurchase: false, state: "web" },
+        { key: "GEMS_300", name: nm("Bolsa de Gemas", "Gem Pouch"), gems: 300, tag: "POPULAR", price: pt ? "R$ 22,99" : "$ 3.99", canPurchase: false, state: "web" },
+        { key: "GEMS_1000", name: nm("Baú de Gemas", "Gem Chest"), gems: 1000, tag: nm("MELHOR VALOR", "BEST VALUE"), price: pt ? "R$ 45,99" : "$ 7.99", canPurchase: false, state: "web" }
+      ];
+    }
+    var miniPrice = (iap && typeof iap.priceOf === "function" && iap.priceOf("MINI_COMBO_LIVES")) || (pt ? "R$ 5,49" : "$ 0.99");
+    var passPrice = (iap && typeof iap.priceOf === "function" && iap.priceOf("PASS_PREMIUM")) || (pt ? "R$ 27,99" : "$ 4.99");
+    return {
+      isNative: isNativeApp() || !!(iap && iap.state === "ready"),
+      gemPacks: gemPacks,
+      miniCombo: {
+        key: "MINI_COMBO_LIVES",
+        name: nm("Mini-Combo Vidas Infinitas", "Infinite Lives Mini-Combo"),
+        desc: nm("1 h ❤️∞ + 30 min Arco-Íris", "1h ❤️∞ + 30m Rainbow"),
+        price: miniPrice
+      },
+      passPremium: {
+        key: "PASS_PREMIUM",
+        name: pt ? "Passe Real Premium" : "Royal Pass Premium",
+        price: passPrice
+      }
+    };
+  }
+
+  function buyIapPack(skuKey, onSuccess) {
+    var iap = window.DV_IAP;
+    var nativeReady = isNativeApp() || !!(iap && iap.state === "ready");
+    if (nativeReady && iap && typeof iap.buy === "function") {
+      if (typeof onSuccess === "function") {
+        var prevG = getGems();
+        var prevInf = hasInfLives();
+        var unsub = onChange(function () {
+          if (getGems() > prevG || (skuKey === "MINI_COMBO_LIVES" && hasInfLives() && !prevInf)) {
+            unsub();
+            try { onSuccess(); } catch (_) {}
+          }
+        });
+        setTimeout(unsub, 90000);
+      }
+      iap.buy(skuKey);
+      return { mode: "native", started: true, skuKey: skuKey };
+    }
+    return { mode: "preview", started: false, skuKey: skuKey };
+  }
+
+  function grantPreviewIapPack(skuKey) {
+    if (isNativeApp()) return false;
+    if (skuKey === "GEMS_100") addGems(100, "preview_iap");
+    else if (skuKey === "GEMS_300") addGems(300, "preview_iap");
+    else if (skuKey === "GEMS_1000") addGems(1000, "preview_iap");
+    else if (skuKey === "MINI_COMBO_LIVES") {
+      addInfLives(10);
+      addBooster("pgcolor", 1);
+    } else if (skuKey === "PASS_PREMIUM") {
+      addGems(100, "preview_iap");
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  function canWatchAd(point) {
+    if (isNativeApp()) {
+      return !!(window.DV_ADS && typeof window.DV_ADS.canShow === "function" && window.DV_ADS.canShow(point));
+    }
+    return ["arcade_revive", "arcade_double", "arcade_boost", "life", "oom", "chest", "daily"].indexOf(point) >= 0;
+  }
+
+  function setModalPauseFlag(paused) {
+    try {
+      window.dispatchEvent(new CustomEvent("sweetry:modal-pause", { detail: { paused: !!paused, source: "adpreview" } }));
+    } catch (_) {}
+  }
+
+  function closeAdPreviewOverlay() {
+    if (_adPreviewTimer) {
+      clearInterval(_adPreviewTimer);
+      _adPreviewTimer = 0;
+    }
+    var el = document.getElementById("ov-arcade-adpreview");
+    if (el) el.classList.remove("show");
+    setModalPauseFlag(false);
+  }
+
+  function ensureAdPreviewDOM() {
+    if (typeof document === "undefined" || document.getElementById("ov-arcade-adpreview")) return;
+    var st = document.createElement("style");
+    st.id = "dv-eco-adpreview-style";
+    st.textContent = [
+      "#ov-arcade-adpreview{position:fixed;inset:0;z-index:260;display:none;align-items:center;justify-content:center;",
+      "padding:16px;background:rgba(8,2,20,.88);backdrop-filter:blur(10px)}",
+      "#ov-arcade-adpreview.show{display:flex}",
+      ".dv-adp-card{width:min(360px,92vw);border-radius:26px;padding:18px 18px 20px;text-align:center;",
+      "background:linear-gradient(180deg,#fff9fc 0%,#ffe5f0 100%);border:3px solid #f5be41;",
+      "box-shadow:0 22px 56px rgba(0,0,0,.78),inset 0 2px 0 #fff;color:#4a1030;position:relative}",
+      ".dv-adp-x{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:2px solid #fff;",
+      "background:linear-gradient(180deg,#ff5e84,#c91042);color:#fff;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 3px 0 #6b0420}",
+      ".dv-adp-tv{width:76px;height:76px;object-fit:contain;margin:4px auto 8px;display:block;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}",
+      ".dv-adp-card h3{margin:0 0 6px;font-family:'Lilita One',Arial,sans-serif;font-size:19px;color:#8e0f4b}",
+      ".dv-adp-lbl{margin:0 0 14px;font-size:13px;font-weight:800;color:#6c284b}",
+      ".dv-adp-ring{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;",
+      "background:linear-gradient(180deg,#3d186e,#190736);border:4px solid #ffd54f;color:#ffe678;",
+      "font-family:'Lilita One',Arial,sans-serif;font-size:26px;box-shadow:0 4px 0 #0a0317}",
+      ".dv-adp-note{font-size:11px;font-weight:800;color:#8c4a6b;margin:0}",
+      "body.dv-native #ov-arcade-adpreview{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(8,2,20,.94)!important}",
+      "@media (pointer:coarse){#ov-arcade-adpreview{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(8,2,20,.94)!important}}"
+    ].join("\n");
+    document.head.appendChild(st);
+
+    var ov = document.createElement("div");
+    ov.id = "ov-arcade-adpreview";
+    ov.innerHTML = [
+      '<div class="dv-adp-card" role="dialog" aria-modal="true">',
+      '  <button type="button" class="dv-adp-x" id="dv-adp-cancel" aria-label="Close">✕</button>',
+      '  <img class="dv-adp-tv" src="assets/arcade/ic_ad_tv_aaa.png?v=mp5" alt="">',
+      '  <h3 id="dv-adp-title"></h3>',
+      '  <p class="dv-adp-lbl" id="dv-adp-lbl"></p>',
+      '  <div class="dv-adp-ring" id="dv-adp-cd">3</div>',
+      '  <p class="dv-adp-note" id="dv-adp-note"></p>',
+      "</div>"
+    ].join("");
+    document.body.appendChild(ov);
+    document.getElementById("dv-adp-cancel").onclick = closeAdPreviewOverlay;
+  }
+
+  function showRewardedAd(point, label, onReward) {
+    if (isNativeApp()) {
+      if (window.DV_ADS && window.DV_ADS.show(point, onReward)) return true;
+      window.flash("📺 Anúncio indisponível agora — tente em instantes");
+      setModalPauseFlag(false);
+      return false;
+    }
+
+    ensureAdPreviewDOM();
+    closeAdPreviewOverlay();
+    var pt = isPtLang();
+    var titleEl = document.getElementById("dv-adp-title");
+    var lblEl = document.getElementById("dv-adp-lbl");
+    var cdEl = document.getElementById("dv-adp-cd");
+    var noteEl = document.getElementById("dv-adp-note");
+    if (titleEl) titleEl.textContent = pt ? "Prévia de Anúncio Premiado (AdMob Android)" : "Rewarded Ad Preview (AdMob Android)";
+    if (lblEl) lblEl.textContent = label || (pt ? "Recompensa especial!" : "Special reward!");
+    if (noteEl) noteEl.textContent = pt ? "Toque em ✕ para cancelar (sem recompensa)" : "Tap ✕ to cancel (no reward)";
+
+    var secs = 3;
+    if (cdEl) cdEl.textContent = String(secs);
+    var ov = document.getElementById("ov-arcade-adpreview");
+    if (ov) ov.classList.add("show");
+    setModalPauseFlag(true);
+
+    _adPreviewTimer = setInterval(function () {
+      secs -= 1;
+      if (secs > 0) {
+        if (cdEl) cdEl.textContent = String(secs);
+      } else {
+        if (cdEl) cdEl.textContent = "✓";
+        closeAdPreviewOverlay();
+        if (typeof onReward === "function") {
+          try { onReward(); } catch (_) {}
+        }
+      }
+    }, 1000);
+    return true;
+  }
+
+  /* ==========================================================================
+   * PERSISTENT CROSS-MODE PROGRESSION (localStorage['cm3_arcade_prog'])
+   * ========================================================================== */
+  function freshStageEntry() {
+    return {
+      completed: false,
+      stars: 0,
+      bestScore: 0,
+      bestCombo: 0,
+      wins: 0,
+      plays: 0
+    };
+  }
+
+  function freshModeEntry() {
+    return {
+      stages: {
+        "1": freshStageEntry(),
+        "2": freshStageEntry(),
+        "3": freshStageEntry()
+      },
+      totalWins: 0,
+      totalCoins: 0
+    };
+  }
+
+  function freshProgression() {
+    var modes = {};
+    MODE_IDS.forEach(function (id) { modes[id] = freshModeEntry(); });
+    return {
+      version: 1,
+      totalBonusCoins: 0,
+      totalWins: 0,
+      lastPlayedMode: null,
+      lastPlayedAt: 0,
+      modes: modes
+    };
+  }
+
+  function normalizeProgression(raw) {
+    var base = freshProgression();
+    if (!raw || typeof raw !== "object") return base;
+
+    base.totalBonusCoins = clampInt(raw.totalBonusCoins, 0);
+    base.totalWins = clampInt(raw.totalWins, 0);
+    base.lastPlayedMode = typeof raw.lastPlayedMode === "string" ? raw.lastPlayedMode : null;
+    base.lastPlayedAt = clampInt(raw.lastPlayedAt, 0);
+
+    var rawModes = (raw.modes && typeof raw.modes === "object") ? raw.modes : {};
+    var allKeys = MODE_IDS.slice();
+    Object.keys(rawModes).forEach(function (k) {
+      if (allKeys.indexOf(k) < 0) allKeys.push(k);
+    });
+
+    allKeys.forEach(function (mid) {
+      var rm = rawModes[mid];
+      var m = freshModeEntry();
+      if (rm && typeof rm === "object") {
+        m.totalWins = clampInt(rm.totalWins, 0);
+        m.totalCoins = clampInt(rm.totalCoins, 0);
+        var rs = (rm.stages && typeof rm.stages === "object") ? rm.stages : {};
+        ["1", "2", "3"].forEach(function (sk) {
+          var s = rs[sk];
+          if (s && typeof s === "object") {
+            m.stages[sk] = {
+              completed: !!s.completed,
+              stars: clampInt(s.stars, 0, 3),
+              bestScore: clampInt(s.bestScore, 0),
+              bestCombo: clampInt(s.bestCombo, 0),
+              wins: clampInt(s.wins, 0),
+              plays: clampInt(s.plays, 0)
+            };
+          }
+        });
+      }
+      base.modes[mid] = m;
+    });
+
+    return base;
+  }
+
+  function getProgression() {
+    try {
+      var raw = safeStorageGet(KEY_PROG);
+      if (raw) return normalizeProgression(JSON.parse(raw));
+    } catch (_) {}
+    return freshProgression();
+  }
+
+  function saveProgression(prog) {
+    var norm = normalizeProgression(prog);
+    safeStorageSet(KEY_PROG, JSON.stringify(norm));
+    return norm;
+  }
+
+  function getStageProgress(modeId, stage) {
+    var prog = getProgression();
+    var m = prog.modes[modeId] || freshModeEntry();
+    var sk = String(clampInt(stage || 1, 1, 3));
+    return Object.assign({}, m.stages[sk] || freshStageEntry());
+  }
+
+  function getModeProgress(modeId) {
+    var prog = getProgression();
+    var m = prog.modes[modeId] || freshModeEntry();
+    var totalStars = 0;
+    var completedCount = 0;
+    var bestScore = 0;
+    var bestCombo = 0;
+    ["1", "2", "3"].forEach(function (sk) {
+      var st = m.stages[sk];
+      totalStars += st.stars;
+      if (st.completed) completedCount++;
+      if (st.bestScore > bestScore) bestScore = st.bestScore;
+      if (st.bestCombo > bestCombo) bestCombo = st.bestCombo;
+    });
+    return {
+      modeId: modeId,
+      stages: m.stages,
+      totalStars: totalStars,
+      maxStars: 9,
+      completedCount: completedCount,
+      bestScore: bestScore,
+      bestCombo: bestCombo,
+      totalWins: m.totalWins,
+      totalCoins: m.totalCoins
+    };
+  }
+
+  function recordStageAttempt(modeId, stage) {
+    if (!modeId) return getProgression();
+    var prog = getProgression();
+    if (!prog.modes[modeId]) prog.modes[modeId] = freshModeEntry();
+    var sk = String(clampInt(stage || 1, 1, 3));
+    var st = prog.modes[modeId].stages[sk];
+    st.plays += 1;
+    prog.lastPlayedMode = modeId;
+    prog.lastPlayedAt = Date.now();
+    return saveProgression(prog);
+  }
+
+  function recordStageResult(modeId, stage, result) {
+    if (!modeId) return getProgression();
+    var res = result || {};
+    var prog = getProgression();
+    if (!prog.modes[modeId]) prog.modes[modeId] = freshModeEntry();
+    var m = prog.modes[modeId];
+    var sk = String(clampInt(stage || 1, 1, 3));
+    var st = m.stages[sk];
+
+    var won = !!res.won;
+    var stars = won ? clampInt(res.stars != null ? res.stars : 3, 1, 3) : 0;
+    var score = clampInt(res.score, 0);
+    var combo = clampInt(res.combo, 0);
+    var coinsAwarded = won ? clampInt(res.coinsAwarded, 0) : 0;
+
+    if (res.incrementPlay) st.plays += 1;
+    if (score > st.bestScore) st.bestScore = score;
+    if (combo > st.bestCombo) st.bestCombo = combo;
+
+    if (won) {
+      st.completed = true;
+      if (stars > st.stars) st.stars = stars;
+      st.wins += 1;
+      m.totalWins += 1;
+      m.totalCoins += coinsAwarded;
+      prog.totalWins += 1;
+      prog.totalBonusCoins += coinsAwarded;
+    }
+    prog.lastPlayedMode = modeId;
+    prog.lastPlayedAt = Date.now();
+
+    var saved = saveProgression(prog);
+    emitEconomy("progression", getCoins(), 0, won ? "stage_win" : "stage_lose", {
+      modeId: modeId,
+      stage: Number(sk),
+      won: won,
+      stars: stars,
+      score: score,
+      combo: combo,
+      coinsAwarded: coinsAwarded,
+      progression: saved
+    });
+    return saved;
+  }
+
+  function resetProgression() {
+    safeStorageRemove(KEY_PROG);
+    var fresh = freshProgression();
+    emitEconomy("progression", getCoins(), 0, "progression_reset", { progression: fresh });
+    return fresh;
+  }
+
+  /* ==========================================================================
+   * 7-DAY ROYAL DAILY VAULT STREAK (localStorage['cm3_arcade_daily'])
+   * ========================================================================== */
+  var DAILY_VAULT_REWARDS = [
+    { day: 1, coins: 100, gems: 0, booster: null, qty: 0, infMin: 0 },
+    { day: 2, coins: 150, gems: 0, booster: "hammer", qty: 1, infMin: 0 },
+    { day: 3, coins: 200, gems: 5, booster: null, qty: 0, infMin: 0 },
+    { day: 4, coins: 250, gems: 0, booster: "ufo", qty: 1, infMin: 0 },
+    { day: 5, coins: 350, gems: 10, booster: null, qty: 0, infMin: 0 },
+    { day: 6, coins: 500, gems: 0, booster: "colorbomb", qty: 1, infMin: 0 },
+    { day: 7, coins: 1000, gems: 25, booster: null, qty: 0, infMin: 10 }
+  ];
+
+  function pad2(n) {
+    return n < 10 ? "0" + n : String(n);
+  }
+
+  function localDayKey(dateObj) {
+    var d = dateObj || new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+
+  function yesterdayDayKey() {
+    var now = new Date();
+    return localDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  }
+
+  function readDailyVaultRaw() {
+    try {
+      var raw = safeStorageGet(KEY_DAILY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          return {
+            lastDayKey: typeof parsed.lastDayKey === "string" ? parsed.lastDayKey : "",
+            streak: clampInt(parsed.streak, 0, 7),
+            totalClaims: clampInt(parsed.totalClaims, 0)
+          };
+        }
+      }
+    } catch (_) {}
+    return { lastDayKey: "", streak: 0, totalClaims: 0 };
+  }
+
+  function getDailyVaultStatus() {
+    var raw = readDailyVaultRaw();
+    var today = localDayKey();
+    var yest = yesterdayDayKey();
+    var canClaim = raw.lastDayKey !== today;
+
+    var streakDay;
+    var nextStreakDay;
+    if (!canClaim) {
+      streakDay = Math.max(1, Math.min(7, raw.streak || 1));
+      nextStreakDay = (streakDay % 7) + 1;
+    } else if (raw.lastDayKey === yest && raw.streak > 0) {
+      var activeStreak = raw.streak >= 7 ? 0 : raw.streak;
+      nextStreakDay = activeStreak + 1;
+      streakDay = nextStreakDay;
+    } else {
+      nextStreakDay = 1;
+      streakDay = 1;
+    }
+
+    var rewards = DAILY_VAULT_REWARDS.map(function (r) { return Object.assign({}, r); });
+    var todayReward = Object.assign({}, DAILY_VAULT_REWARDS[streakDay - 1]);
+    return {
+      canClaim: canClaim,
+      streakDay: streakDay,
+      nextStreakDay: nextStreakDay,
+      totalClaims: raw.totalClaims,
+      rewards: rewards,
+      todayReward: todayReward,
+      lastDayKey: raw.lastDayKey
+    };
+  }
+
+  function claimDailyVaultBonus() {
+    var status = getDailyVaultStatus();
+    if (!status.canClaim) return null;
+
+    var raw = readDailyVaultRaw();
+    var newDay = status.nextStreakDay;
+    var today = localDayKey();
+    var reward = Object.assign({}, DAILY_VAULT_REWARDS[newDay - 1]);
+
+    safeStorageSet(KEY_DAILY, JSON.stringify({
+      lastDayKey: today,
+      streak: newDay,
+      totalClaims: raw.totalClaims + 1
+    }));
+
+    if (reward.coins > 0) addCoins(reward.coins, "daily_vault_d" + newDay);
+    if (reward.gems > 0) addGems(reward.gems, "daily_vault_d" + newDay);
+    if (reward.booster) addBooster(reward.booster, reward.qty || 1);
+    if (reward.infMin > 0) addInfLives(reward.infMin);
+
+    emitEconomy("daily_vault", getCoins(), reward.coins || 0, "daily_vault_d" + newDay, {
+      dailyDay: newDay,
+      reward: reward
+    });
+
+    return Object.assign({}, reward, {
+      streakDay: newDay,
+      totalClaims: raw.totalClaims + 1
+    });
+  }
+
+  /* ==========================================================================
+   * INTERLEAVED BONUS RETENTION HOOK
+   * ========================================================================== */
+  function shouldOfferBonusMode(levelNum) {
+    var lv = Math.floor(Number(levelNum));
+    if (!isFinite(lv) || lv < 3 || lv % 3 !== 0) return null;
+    var slot = ((lv / 3 - 1) % MODE_IDS.length + MODE_IDS.length) % MODE_IDS.length;
+    return MODE_IDS[slot];
+  }
+
+  function getBonusOfferDetails(levelNum) {
+    var modeId = shouldOfferBonusMode(levelNum);
+    if (!modeId) return null;
+    var mp = getModeProgress(modeId);
+    var nextStage = 1;
+    if (mp.stages["1"].completed && !mp.stages["2"].completed) nextStage = 2;
+    else if (mp.stages["2"].completed && !mp.stages["3"].completed) nextStage = 3;
+    else if (mp.stages["3"].completed) nextStage = (((Math.floor(levelNum / 3) - 1) % 3) + 1);
+    return {
+      level: Math.floor(Number(levelNum)),
+      modeId: modeId,
+      stage: nextStage,
+      rewardCoins: MODE_REWARDS[modeId] || 150
+    };
+  }
+
+  /* ==========================================================================
+   * RESPONSIVE MOBILE VIEWPORT HELPER & QA SNAPSHOT
+   * ========================================================================== */
+  function getViewportMetrics() {
+    var w = (typeof window !== "undefined" && window.innerWidth) || 390;
+    var h = (typeof window !== "undefined" && window.innerHeight) || 844;
+    var rawDpr = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
+    var cappedDpr = Math.min(2, Math.max(1, rawDpr));
+    var scale = Math.min(w / 540, h / 960);
+    return {
+      width: w,
+      height: h,
+      dpr: rawDpr,
+      cappedDpr: cappedDpr,
+      isMobile: w <= 600,
+      aspect: Number((w / Math.max(1, h)).toFixed(4)),
+      logicalW: 540,
+      logicalH: 960,
+      fitScale: Number(scale.toFixed(4)),
+      displayW: Math.round(540 * scale),
+      displayH: Math.round(960 * scale)
+    };
+  }
+
+  function fitCanvas(canvas, logicalW, logicalH, maxDpr) {
+    if (!canvas) return 1;
+    var lw = logicalW || 540;
+    var lh = logicalH || 960;
+    var dpr = Math.min(maxDpr || 2, Math.max(1, (typeof window !== "undefined" && window.devicePixelRatio) || 1.5));
+    var targetW = Math.round(lw * dpr);
+    var targetH = Math.round(lh * dpr);
+    if (canvas.width !== targetW) canvas.width = targetW;
+    if (canvas.height !== targetH) canvas.height = targetH;
+    return dpr;
+  }
+
+  function onChange(cb) {
+    if (typeof cb !== "function" || typeof window === "undefined") return function () {};
+    var handler = function (e) { cb(e.detail, e); };
+    window.addEventListener("sweetry:economy", handler);
+    return function () { window.removeEventListener("sweetry:economy", handler); };
+  }
+
+  function getSnapshot() {
+    return {
+      coins: getCoins(),
+      gems: getGems(),
+      lives: getLives(),
+      infLives: hasInfLives(),
+      boosters: getBoosters(),
+      progression: getProgression(),
+      dailyVault: getDailyVaultStatus(),
+      registeredModes: Object.keys(window.SWEETRY_MODES || {}),
+      viewport: getViewportMetrics(),
+      isNative: isNativeApp(),
+      ts: Date.now()
+    };
+  }
+
+  window.SWEETRY_ECO = {
+    getCoins: getCoins,
+    setCoins: setCoins,
+    addCoins: addCoins,
+    spendCoins: spendCoins,
+    getGems: getGems,
+    setGems: setGems,
+    addGems: addGems,
+    spendGems: spendGems,
+    getLives: getLives,
+    hasInfLives: hasInfLives,
+    spendLife: spendLife,
+    addLife: addLife,
+    addInfLives: addInfLives,
+    refillLivesWithGems: refillLivesWithGems,
+    getBoosters: getBoosters,
+    getInv: getBoosters,
+    getBoosterCount: getBoosterCount,
+    addBooster: addBooster,
+    useBooster: useBooster,
+    getIapCatalog: getIapCatalog,
+    buyIapPack: buyIapPack,
+    grantPreviewIapPack: grantPreviewIapPack,
+    canWatchAd: canWatchAd,
+    showRewardedAd: showRewardedAd,
+    closeAdPreview: closeAdPreviewOverlay,
+    getProgression: getProgression,
+    getModeProgress: getModeProgress,
+    getStageProgress: getStageProgress,
+    recordStageAttempt: recordStageAttempt,
+    recordStageResult: recordStageResult,
+    resetProgression: resetProgression,
+    getDailyVaultStatus: getDailyVaultStatus,
+    claimDailyVaultBonus: claimDailyVaultBonus,
+    shouldOfferBonusMode: shouldOfferBonusMode,
+    getBonusOfferDetails: getBonusOfferDetails,
+    getViewportMetrics: getViewportMetrics,
+    fitCanvas: fitCanvas,
+    syncCoinPills: syncCoinPills,
+    syncResourcePills: syncResourcePills,
+    onChange: onChange,
+    getSnapshot: getSnapshot
+  };
+
+  /* ==========================================================================
+   * DV_GROWTH & DV_COMPETE — Retention, Race/Cup Leagues, Viral Duel Engine,
+   * Funnel Telemetry, DDA, Smart Review & D1/D2/D4/D7 Cohort Notifications
+   * ========================================================================== */
+  if (!window.DV_GROWTH) {
+    var K_FUNNEL = "cm3_funnel_v1";
+    var K_MY_REF = "cm3_my_ref";
+    var K_REF_CLAIMED = "cm3_ref_claimed";
+    var K_SHARE_DAY = "cm3_share_day";
+    var K_REV_DONE = "cm3_rev_done";
+    var K_REV_LAST = "cm3_rev_last";
+    var K_REV_SESS = "cm3_rev_sess";
+    var K_COMPETE = "cm3_compete_v1";
+    var K_DUEL = "cm3_duel_v1";
+    var K_LAST_SEEN = "cm3_last_seen_ts";
+    var K_CHURN_GIFT = "cm3_churn_gift_ts";
+    var K_SUPPORTER = "cm3_supporter_v1";
+    var K_CAL7 = "cm3_cal7_v1";
+    var K_DUEL_RESCUE_DAY = "cm3_duel_rescue_day";
+    var REF_ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 chars; mod-31 checksum uses indices 0..30
+    var PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.sweetry.app";
+    var DUEL_BASE_URL = "https://sweetrygame.github.io/play.html";
+    var RACE_TARGET = 5;
+    var CUP_RIVAL_COUNT = 14;
+    var DAY_MS = 86400000;
+    var WEEK_MS = 7 * DAY_MS;
+    var _sessionWins = 0;
+    var _recentLosses = 0;
+    var _refOpen = false;
+    var _compOpen = false;
+    var _compTab = "race";
+    var _cal7Open = false;
+    var _cal7AutoTried = false;
+    var _cal7Claimed = false;
+    var _rivalsInFlight = false;
+
+    function gLang() {
+      var l = String((window.DV_I18N && window.DV_I18N.lang) || safeStorageGet("cm3_lang") || (typeof navigator !== "undefined" && navigator.language) || "pt").toLowerCase().slice(0, 2);
+      return /^(pt|en|es|fr|de|it|zh)$/.test(l) ? l : "en";
+    }
+
+    function gPick(pt, en, es) {
+      var l = gLang();
+      if (l === "pt") return pt;
+      if (l === "es") return es;
+      var t = l !== "en" && window.DV_I18N ? window.DV_I18N.tr(pt) : pt;   // fr/de/it/zh: dicionário do jogo; sem tradução, inglês
+      return t !== pt ? t : en;
+    }
+
+    function gFlash(msg) {
+      try { if (typeof window.flash === "function") { window.flash(msg); return; } } catch (_) {}
+    }
+
+    function gDayKey() {
+      var d = new Date();
+      return String(d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate());
+    }
+
+    function gNick() {
+      try {
+        if (typeof window.dvGetNickname === "function") {
+          var n0 = String(window.dvGetNickname() || "").replace(/[<>"'`|]/g, "").trim().slice(0, 16);
+          if (n0) return n0 === "Jogador" ? gPick("Jogador", "Player", "Jugador") : n0;
+        }
+      } catch (_) {}
+      var raw = String(safeStorageGet("cm3_nick") || "").replace(/[<>"'`|]/g, "").trim().slice(0, 16);
+      return raw || gPick("Jogador", "Player", "Jugador");
+    }
+
+    function gUnlocked() {
+      var u = clampInt(safeStorageGet("cm3_unlocked") || 1, 1, 130);
+      return u || 1;
+    }
+
+    function gCloudCfg() {
+      try {
+        if (typeof MONETIZATION !== "undefined" && MONETIZATION && MONETIZATION.CLOUD) {
+          return MONETIZATION.CLOUD;
+        }
+      } catch (_) {}
+      try {
+        if (window.DV_CLOUD_CFG && window.DV_CLOUD_CFG.URL) return window.DV_CLOUD_CFG;
+      } catch (_) {}
+      return null;
+    }
+
+    function gHashStr(str) {
+      var h = 2166136261;
+      var s = String(str || "");
+      for (var i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul ? Math.imul(h, 16777619) : ((h * 16777619) >>> 0);
+      }
+      return h >>> 0;
+    }
+
+    function gMod31(str) {
+      var sum = 0;
+      var s = String(str || "");
+      for (var i = 0; i < s.length; i++) {
+        sum += (s.charCodeAt(i) % 31) * ((i % 7) + 2);
+      }
+      return REF_ALPHA.charAt(sum % 31);
+    }
+
+    function b64uEncode(str) {
+      try {
+        var utf8 = unescape(encodeURIComponent(String(str)));
+        return btoa(utf8).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      } catch (_) {
+        try {
+          if (typeof Buffer !== "undefined") {
+            return Buffer.from(String(str), "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+          }
+        } catch (_e) {}
+        return "";
+      }
+    }
+
+    function b64uDecode(tok) {
+      try {
+        var b64 = String(tok || "").replace(/-/g, "+").replace(/_/g, "/");
+        while (b64.length % 4) b64 += "=";
+        if (typeof atob === "function") {
+          return decodeURIComponent(escape(atob(b64)));
+        }
+        if (typeof Buffer !== "undefined") {
+          return Buffer.from(b64, "base64").toString("utf8");
+        }
+      } catch (_) {}
+      return "";
+    }
+
+    /* ---------- 1. Compact Funnel & Ad Telemetry (cm3_funnel_v1 < 4.5KB) ---------- */
+    function loadFunnel() {
+      var now = Date.now();
+      try {
+        var raw = safeStorageGet(K_FUNNEL);
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p && typeof p === "object") {
+            p.sid = clampInt(p.sid, 0);
+            p.firstTs = clampInt(p.firstTs, 0) || now;
+            p.lastTs = clampInt(p.lastTs, 0) || now;
+            p.ads = Object.assign({ warm: 0, req: 0, loaded: 0, fail: 0, imp: 0, rew: 0 }, p.ads || {});
+            p.funnel = (p.funnel && typeof p.funnel === "object") ? p.funnel : {};
+            p.viral = Object.assign({ shares: 0, duels: 0, duelWins: 0, refRedeemed: 0, revYes: 0, revFb: 0 }, p.viral || {});
+            p.fb = Array.isArray(p.fb) ? p.fb.slice(-3) : [];
+            return p;
+          }
+        }
+      } catch (_) {}
+      return {
+        sid: 0,
+        firstTs: now,
+        lastTs: now,
+        ads: { warm: 0, req: 0, loaded: 0, fail: 0, imp: 0, rew: 0 },
+        funnel: {},
+        viral: { shares: 0, duels: 0, duelWins: 0, refRedeemed: 0, revYes: 0, revFb: 0 },
+        fb: []
+      };
+    }
+
+    function saveFunnel(f) {
+      try {
+        f.lastTs = Date.now();
+        if (Array.isArray(f.fb) && f.fb.length > 3) f.fb = f.fb.slice(-3);
+        var s = JSON.stringify(f);
+        if (s.length > 4200) {
+          var keys = Object.keys(f.funnel || {});
+          while (s.length > 4200 && keys.length > 10) {
+            delete f.funnel[keys.shift()];
+            s = JSON.stringify(f);
+          }
+        }
+        if (s.length > 4450) {
+          f.fb = [];
+          s = JSON.stringify(f);
+        }
+        safeStorageSet(K_FUNNEL, s);
+      } catch (_) {}
+    }
+
+    function bumpSession() {
+      var f = loadFunnel();
+      f.sid = clampInt(f.sid, 0) + 1;
+      saveFunnel(f);
+      try { safeStorageSet(K_REV_SESS, String(f.sid)); } catch (_) {}
+      return f.sid;
+    }
+
+    function ensureBucket(f, key) {
+      var k = String(key || "0").slice(0, 18);
+      if (!Array.isArray(f.funnel[k]) || f.funnel[k].length < 4) {
+        f.funnel[k] = [0, 0, 0, 0]; // [starts, wins, loses, ooms]
+      }
+      return f.funnel[k];
+    }
+
+    function track(ev, data) {
+      var d = data || {};
+      if (/^level_(start|win|lose)$/.test(ev)) try { DV_COUNT.level(ev, d.id); } catch (_) {}
+      var f = loadFunnel();
+      if (ev === "ad_warm") f.ads.warm++;
+      else if (ev === "ad_req") f.ads.req++;
+      else if (ev === "ad_loaded") f.ads.loaded++;
+      else if (ev === "ad_load_fail") f.ads.fail++;
+      else if (ev === "ad_imp") f.ads.imp++;
+      else if (ev === "ad_rew") f.ads.rew++;
+      else if (ev === "level_start") ensureBucket(f, d.id || d.level || "0")[0]++;
+      else if (ev === "level_win") {
+        ensureBucket(f, d.id || d.level || "0")[1]++;
+        _sessionWins++;
+        _recentLosses = Math.max(0, _recentLosses - 1);
+      } else if (ev === "level_lose") {
+        ensureBucket(f, d.id || d.level || "0")[2]++;
+        _recentLosses = Math.min(10, _recentLosses + 1);
+      } else if (ev === "oom") ensureBucket(f, d.id || d.level || "0")[3]++;
+      else if (ev === "share") f.viral.shares++;
+      else if (ev === "duel_share") { f.viral.shares++; f.viral.duels = (f.viral.duels || 0) + 1; }
+      else if (ev === "duel_win") f.viral.duelWins = (f.viral.duelWins || 0) + 1;
+      else if (ev === "ref_redeemed") f.viral.refRedeemed++;
+      else if (ev === "review_yes") f.viral.revYes++;
+      else if (ev === "review_fb") {
+        f.viral.revFb++;
+        var msg = String(d.msg || "").trim().slice(0, 140);
+        if (msg) f.fb.push({ t: Date.now(), m: msg });
+      }
+      saveFunnel(f);
+    }
+
+    function getFunnelReport() {
+      var f = loadFunnel();
+      var showRate = f.ads.imp / Math.max(1, f.ads.loaded);
+      var matchRate = f.ads.loaded / Math.max(1, f.ads.req);
+      var churn = [];
+      Object.keys(f.funnel).forEach(function (k) {
+        var b = f.funnel[k];
+        var starts = b[0] || 0, wins = b[1] || 0, loses = b[2] || 0, ooms = b[3] || 0;
+        if (starts > 0 || loses > 0) {
+          var failRate = (loses + ooms * 0.4) / Math.max(1, starts);
+          churn.push({ id: k, starts: starts, wins: wins, loses: loses, ooms: ooms, failRate: Number(failRate.toFixed(3)) });
+        }
+      });
+      churn.sort(function (a, b) { return b.failRate - a.failRate || b.loses - a.loses; });
+      return {
+        sessions: f.sid,
+        firstTs: f.firstTs,
+        lastTs: f.lastTs,
+        bytes: JSON.stringify(f).length,
+        ads: Object.assign({}, f.ads, {
+          showRate: Number(showRate.toFixed(4)),
+          matchRate: Number(matchRate.toFixed(4))
+        }),
+        viral: Object.assign({}, f.viral),
+        topChurn: churn.slice(0, 8),
+        feedback: f.fb.slice(-3)
+      };
+    }
+
+    /* ---------- 2. DDA — Dynamic Difficulty Adjustment ---------- */
+    function getDdaAssist(levelNum, tries) {
+      var lv = Math.floor(Number(levelNum) || 0);
+      var tr = Math.floor(Number(tries) || 0);
+      if (lv < 1 || tr <= 0) return 0;
+      if (lv <= 25) return Math.min(0.26, 0.10 * tr);
+      if (tr < 2) return 0;
+      return Math.min(0.24, 0.08 * (tr - 1));
+    }
+
+    function pickAssistedColor(board, x, y, colors, prob) {
+      var numC = Math.max(3, Math.floor(Number(colors) || 6));
+      var rnd = Math.floor(Math.random() * numC);
+      if (!board || !prob || prob <= 0 || Math.random() >= prob) return rnd;
+
+      var N = board.length || 8;
+      function colorAt(cx, cy) {
+        if (cx < 0 || cy < 0 || cx >= N || cy >= N) return -1;
+        var col = board[cx];
+        var cell = col && col[cy];
+        if (!cell || cell.ingredient || cell.covered || cell.licorice || cell.prize) return -1;
+        if (cell.special && cell.special !== 0) return -1;
+        var c = cell.color;
+        return (typeof c === "number" && c >= 0 && c < numC) ? c : -1;
+      }
+
+      var neigh = [];
+      var dirs = [[-1, 0], [1, 0], [0, 1], [0, -1]];
+      for (var i = 0; i < dirs.length; i++) {
+        var cc = colorAt(x + dirs[i][0], y + dirs[i][1]);
+        if (cc >= 0 && neigh.indexOf(cc) < 0) neigh.push(cc);
+      }
+      var safe = neigh.filter(function (c) {
+        var hTriple = (colorAt(x - 1, y) === c && colorAt(x - 2, y) === c) ||
+                      (colorAt(x + 1, y) === c && colorAt(x + 2, y) === c) ||
+                      (colorAt(x - 1, y) === c && colorAt(x + 1, y) === c);
+        var vTriple = (colorAt(x, y + 1) === c && colorAt(x, y + 2) === c) ||
+                      (colorAt(x, y - 1) === c && colorAt(x, y - 2) === c) ||
+                      (colorAt(x, y - 1) === c && colorAt(x, y + 1) === c);
+        return !hTriple && !vTriple;
+      });
+      if (safe.length) return safe[Math.floor(Math.random() * safe.length)];
+      return rnd;
+    }
+
+    /* ---------- 3. K-Factor Viral Engine & Referral Codes ---------- */
+    function refCheckChar(body5) {
+      var sum = 0;
+      for (var i = 0; i < 5; i++) {
+        var idx = REF_ALPHA.indexOf(body5.charAt(i));
+        if (idx < 0) return "";
+        sum += idx * (i + 2);
+      }
+      return REF_ALPHA.charAt(sum % 31);
+    }
+
+    function normalizeRefCode(raw) {
+      var s = String(raw || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").trim();
+      if (s.indexOf("SWEET-") === 0) return s;
+      if (s.length === 6) return "SWEET-" + s;
+      return s;
+    }
+
+    function validateRefCode(raw) {
+      var code = normalizeRefCode(raw);
+      if (!/^SWEET-[A-HJ-NP-Z2-9]{6}$/.test(code)) return false;
+      var body = code.slice(6, 11);
+      var chk = code.charAt(11);
+      var want = refCheckChar(body);
+      return !!want && chk === want;
+    }
+
+    function getMyRefCode() {
+      var cur = safeStorageGet(K_MY_REF);
+      if (cur && validateRefCode(cur)) return cur;
+      var body = "";
+      for (var i = 0; i < 5; i++) {
+        body += REF_ALPHA.charAt(Math.floor(Math.random() * 31));
+      }
+      var code = "SWEET-" + body + refCheckChar(body);
+      safeStorageSet(K_MY_REF, code);
+      return code;
+    }
+
+    function redeemFriendCode(rawInput) {
+      var code = normalizeRefCode(rawInput);
+      if (!validateRefCode(code)) {
+        return { ok: false, reason: "invalid", msg: gPick("Código inválido.", "Invalid friend code.", "Código no válido.") };
+      }
+      if (code === getMyRefCode()) {
+        return { ok: false, reason: "self", msg: gPick("Você não pode usar o próprio código.", "You cannot use your own code.", "No puedes usar tu propio código.") };
+      }
+      if (safeStorageGet(K_REF_CLAIMED)) {
+        return { ok: false, reason: "already", msg: gPick("Você já resgatou um código!", "Friend code already claimed!", "¡Ya usaste un código!") };
+      }
+      safeStorageSet(K_REF_CLAIMED, code);
+      try { addCoins(150, "friend_ref"); } catch (_) {}
+      try { addGems(10, "friend_ref"); } catch (_) {}
+      try { addInfLives(15); } catch (_) {}
+      track("ref_redeemed", { code: code });
+      try { if (typeof window.renderRes === "function") window.renderRes(); } catch (_) {}
+      var okMsg = gPick(
+        "Bônus ativado! +150 moedas · +10 gemas · 15m ❤️∞!",
+        "Bonus unlocked! +150 coins · +10 gems · 15m ∞ lives!",
+        "¡Bono activado! +150 monedas · +10 gemas · 15m ∞ vidas!"
+      );
+      return { ok: true, code: code, msg: okMsg };
+    }
+
+    /* o convite é um recado que se joga: o amigo junta os doces para ler "Bora jogar comigo?" (13ª frase da página de amizade).
+       O apelido vai depois do #, parte do link que não chega a servidor nenhum */
+    function inviteUrl() {
+      var n = gNick();
+      if (n === gPick("Jogador", "Player", "Jugador")) n = "";
+      return "https://sweetrygame.github.io/" + gPick("recado/amizade", "note/friendship", "mensaje/amistad") + "/#" +
+        encodeURIComponent(n.replace(/[.#]/g, "")) + "..13";
+    }
+
+    function inviteText() {
+      var code = getMyRefCode();
+      return gPick(
+        "Te mandei um recado que só dá pra ler jogando 🍬 Se baixar o Sweetry, use meu código " + code + " e ganhe um bônus!",
+        "I sent you a note you have to play to read 🍬 If you get Sweetry, use my code " + code + " for a bonus!",
+        "Te mandé un mensaje que solo se lee jugando 🍬 Si descargas Sweetry, usa mi código " + code + " y gana un bono."
+      );
+    }
+
+    function shareInvite(src) {
+      var url = inviteUrl();
+      var msg = inviteText();
+      track("share", { src: src || "friend_invite" });
+      try {
+        if (navigator.share) {
+          navigator.share({ title: "Sweetry", text: msg, url: url }).catch(function () {});
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg + " " + url).catch(function () {});
+        }
+      } catch (_) {}
+      return { url: url, text: msg, code: getMyRefCode() };
+    }
+
+    /* ---------- 4. Seeded Viral Duel Links (cm3_duel_v1) ---------- */
+    function cleanDuelMode(m) {
+      var s = String(m || "L1").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 20);
+      return s || "L1";
+    }
+
+    function duelChecksum(m, s, n, r) {
+      return gMod31(m + "|" + s + "|" + n + "|" + r);
+    }
+
+    function createDuelToken(ctx) {
+      var c = ctx || {};
+      var m = cleanDuelMode(c.m || c.mode || (c.level ? ("L" + c.level) : "L1"));
+      var s = clampInt(c.s != null ? c.s : (c.timeMs != null ? c.timeMs : (c.score || 0)), 0, 99999999);
+      var n = String(c.n || c.displayName || gNick()).replace(/[<>"'`|]/g, "").trim().slice(0, 16) || "Sweetry";
+      var r = normalizeRefCode(c.r || c.ref || getMyRefCode());
+      if (!validateRefCode(r)) r = getMyRefCode();
+      var chk = duelChecksum(m, s, n, r);
+      var payload = { m: m, s: s, n: n, r: r, c: chk };
+      return b64uEncode(JSON.stringify(payload));
+    }
+
+    function createDuelUrl(ctx) {
+      var c = ctx || {};
+      var r = normalizeRefCode(c.r || c.ref || getMyRefCode());
+      if (!validateRefCode(r)) r = getMyRefCode();
+      var tok = createDuelToken(Object.assign({}, c, { r: r }));
+      return DUEL_BASE_URL + "?duel=" + encodeURIComponent(tok) + "&ref=" + encodeURIComponent(r) + "&src=duel_share";
+    }
+
+    function extractDuelToken(input) {
+      var raw = String(input || "").trim();
+      if (!raw) return "";
+      if (raw.indexOf("duel=") >= 0) {
+        try {
+          var qStr = raw.indexOf("?") >= 0 ? raw.slice(raw.indexOf("?")) : ("?" + raw);
+          var q = new URLSearchParams(qStr);
+          return String(q.get("duel") || "").trim();
+        } catch (_) {
+          var match = /[?&]duel=([^&\s#]+)/.exec(raw);
+          if (match) {
+            try { return decodeURIComponent(match[1]); } catch (_e) { return match[1]; }
+          }
+        }
+      }
+      return raw.replace(/\s+/g, "");
+    }
+
+    function parseDuelToken(tokenOrUrl) {
+      var tok = extractDuelToken(tokenOrUrl);
+      if (!tok || tok.length > 320 || !/^[A-Za-z0-9_-]+$/.test(tok)) return null;
+      var json = b64uDecode(tok);
+      if (!json) return null;
+      try {
+        var obj = JSON.parse(json);
+        if (!obj || typeof obj !== "object") return null;
+        var m = cleanDuelMode(obj.m);
+        var s = clampInt(obj.s, 0, 99999999);
+        var n = String(obj.n || "").replace(/[<>"'`|]/g, "").trim().slice(0, 16);
+        var r = normalizeRefCode(obj.r);
+        var chk = String(obj.c || "").toUpperCase();
+        if (!m || !n || !validateRefCode(r) || chk.length !== 1) return null;
+        if (duelChecksum(m, s, n, r) !== chk) return null;
+        return { m: m, s: s, n: n, r: r, c: chk, token: tok };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function loadDuelState() {
+      try {
+        var raw = safeStorageGet(K_DUEL);
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p && typeof p === "object") {
+            return {
+              active: p.active && typeof p.active === "object" ? p.active : null,
+              wonIds: Array.isArray(p.wonIds) ? p.wonIds.slice(-20) : []
+            };
+          }
+        }
+      } catch (_) {}
+      return { active: null, wonIds: [] };
+    }
+
+    function saveDuelState(st) {
+      safeStorageSet(K_DUEL, JSON.stringify({
+        active: st.active || null,
+        wonIds: Array.isArray(st.wonIds) ? st.wonIds.slice(-20) : []
+      }));
+    }
+
+    function getActiveDuel() {
+      return loadDuelState().active;
+    }
+
+    function clearActiveDuel() {
+      var st = loadDuelState();
+      st.active = null;
+      saveDuelState(st);
+    }
+
+    function setActiveDuel(tokenOrUrl) {
+      var parsed = parseDuelToken(tokenOrUrl);
+      if (!parsed) {
+        return {
+          ok: false,
+          reason: "invalid",
+          msg: gPick("Link ou código de duelo inválido.", "Invalid duel link or token.", "Enlace o código de duelo no válido.")
+        };
+      }
+      var id = String(gHashStr(parsed.token));
+      var st = loadDuelState();
+      if (st.wonIds.indexOf(id) >= 0) {
+        return {
+          ok: false,
+          reason: "already_won",
+          msg: gPick("Você já venceu este duelo!", "You already beat this duel!", "¡Ya superaste este duelo!")
+        };
+      }
+      if (parsed.r === getMyRefCode()) {
+        return {
+          ok: false,
+          reason: "self",
+          msg: gPick("Este é o seu próprio desafio!", "This is your own duel challenge!", "¡Este es tu propio desafío!")
+        };
+      }
+      st.active = {
+        m: parsed.m,
+        s: parsed.s,
+        n: parsed.n,
+        r: parsed.r,
+        id: id,
+        ts: Date.now()
+      };
+      saveDuelState(st);
+      var msg = gPick(
+        "⚔️ Duelo aceito! Bata " + parsed.n + " (" + parsed.s.toLocaleString() + ") em " + parsed.m + "!",
+        "⚔️ Duel accepted! Beat " + parsed.n + " (" + parsed.s.toLocaleString() + ") in " + parsed.m + "!",
+        "⚔️ ¡Duelo aceptado! Supera a " + parsed.n + " (" + parsed.s.toLocaleString() + ") en " + parsed.m + "!"
+      );
+      return { ok: true, duel: st.active, msg: msg };
+    }
+
+    function checkDuelVictory(ctx) {
+      var c = ctx || {};
+      var st = loadDuelState();
+      var d = st.active;
+      if (!d) return null;
+      var curM = cleanDuelMode(c.m || c.mode || (c.level ? ("L" + c.level) : ""));
+      var curS = clampInt(c.s != null ? c.s : (c.timeMs != null ? c.timeMs : (c.score || 0)), 0);
+      var isTime = !!c.isTime || c.timeMs != null;
+      var sameTarget = !curM || curM === d.m || (d.m.indexOf("L") === 0 && curM.indexOf("L") === 0);
+      var beat = isTime ? (curS > 0 && (d.s <= 0 || curS < d.s)) : (curS > d.s);
+      if (!sameTarget || !beat) return null;
+
+      if (st.wonIds.indexOf(d.id) >= 0) {
+        st.active = null;
+        saveDuelState(st);
+        return null;
+      }
+
+      st.wonIds.push(d.id);
+      st.active = null;
+      saveDuelState(st);
+
+      try { addCoins(200, "duel_win"); } catch (_) {}
+      try { addGems(15, "duel_win"); } catch (_) {}
+      try { addInfLives(20); } catch (_) {}
+      try { if (window.DV_COMPETE) window.DV_COMPETE.recordDuelBonus(25); } catch (_) {}
+      track("duel_win", { mode: d.m, target: d.s, score: curS });
+      try { if (typeof window.renderRes === "function") window.renderRes(); } catch (_) {}
+
+      var bonusMsg = gPick(
+        "⚔️ Duelo vencido contra " + d.n + "! +200 moedas · +15 gemas · +20m ❤️∞!",
+        "⚔️ Duel won vs " + d.n + "! +200 coins · +15 gems · +20m ∞ lives!",
+        "⚔️ ¡Duelo ganado vs " + d.n + "! +200 monedas · +15 gemas · +20m ∞ vidas!"
+      );
+      gFlash(bonusMsg);
+      return { ok: true, rival: d.n, target: d.s, score: curS, rewardBalance: 200, rewardGems: 15, infMin: 20, msg: bonusMsg };
+    }
+
+    function shareDuel(ctx) {
+      var c = ctx || {};
+      var url = createDuelUrl(c);
+      var target = clampInt(c.s != null ? c.s : (c.timeMs != null ? c.timeMs : (c.score || 0)), 0).toLocaleString();
+      var label = String(c.label || c.m || (c.level ? ("Fase " + c.level) : "Sweetry"));
+      var msg = gPick(
+        "⚔️ Desafio Sweetry! Bata meu recorde de " + target + " em " + label + "!",
+        "⚔️ Sweetry Duel! Beat my record of " + target + " in " + label + "!",
+        "⚔️ ¡Duelo Sweetry! Supera mi récord de " + target + " en " + label + "!"
+      );
+      track("duel_share", { m: c.m || c.level || "L1" });
+      try {
+        if (navigator.share) {
+          navigator.share({ title: "Sweetry Duel", text: msg, url: url }).catch(function () {});
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg + " " + url).catch(function () {});
+        }
+      } catch (_) {}
+      gFlash(gPick("⚔️ Link de duelo pronto!", "⚔️ Duel link ready!", "⚔️ ¡Enlace de duelo listo!"));
+      return { ok: true, url: url, text: msg };
+    }
+
+    /* ---------- 5. Episode Race ("Corrida do Reino") & Weekly Cup ("Copa Doce") ---------- */
+    var FALLBACK_RIVALS = [
+      { n: "LiaDoce", a: "lila" }, { n: "BentoMel", a: "menta" }, { n: "CamiStar", a: "lila" },
+      { n: "TheoNuvem", a: "menta" }, { n: "NinaPudim", a: "lila" }, { n: "RafaSol", a: "menta" },
+      { n: "GabiBrilho", a: "lila" }, { n: "LucasCeu", a: "menta" }, { n: "MaluCandy", a: "lila" },
+      { n: "DaviGoma", a: "menta" }, { n: "SofiaRosa", a: "lila" }, { n: "EnzoPipoca", a: "menta" },
+      { n: "LaraCoroa", a: "lila" }, { n: "PipoDoce", a: "menta" }, { n: "BiaEstrela", a: "lila" },
+      { n: "KikoWaffle", a: "menta" }, { n: "TatiMenta", a: "lila" }, { n: "ViniPandi", a: "menta" }
+    ];
+
+    function currentWeekKey(nowMs) {
+      var d = new Date(nowMs || Date.now());
+      var utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+      var dayNum = utc.getUTCDay() || 7;
+      utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+      var yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+      var weekNo = Math.ceil((((utc - yearStart) / DAY_MS) + 1) / 7);
+      return utc.getUTCFullYear() + "W" + (weekNo < 10 ? "0" + weekNo : String(weekNo));
+    }
+
+    function weekStartMs(nowMs) {
+      var d = new Date(nowMs || Date.now());
+      var day = d.getUTCDay() || 7;
+      return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (day - 1), 0, 0, 0, 0);
+    }
+
+    function buildSeededRivals(seedNum, count, baseLv) {
+      var out = [];
+      var used = {};
+      var pool = FALLBACK_RIVALS;
+      for (var i = 0; i < count; i++) {
+        var idx = (seedNum + i * 7) % pool.length;
+        var tries = 0;
+        while (used[idx] && tries < pool.length) {
+          idx = (idx + 1) % pool.length;
+          tries++;
+        }
+        used[idx] = true;
+        var r = pool[idx];
+        out.push({
+          name: r.n,
+          avatar: r.a,
+          level: Math.max(1, Math.min(130, baseLv + ((i % 5) - 2)))
+        });
+      }
+      return out;
+    }
+
+    function freshCompeteState(nowMs) {
+      var now = nowMs || Date.now();
+      return {
+        v: 1,
+        raceId: 1,
+        raceStartTs: now,
+        raceMy: 0,
+        raceClaimed: false,
+        racePodiums: 0,
+        raceWins: 0,
+        cupWeek: currentWeekKey(now),
+        cupStartTs: weekStartMs(now),
+        cupMy: 0,
+        cupClaimed: false,
+        cupCrowns: 0,
+        badges: [],
+        rivalsCache: [],
+        fetchedAt: 0,
+        source: "local"
+      };
+    }
+
+    function loadCompeteState() {
+      var now = Date.now();
+      var st = freshCompeteState(now);
+      try {
+        var raw = safeStorageGet(K_COMPETE);
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p && typeof p === "object") {
+            st.raceId = Math.max(1, clampInt(p.raceId, 1));
+            st.raceStartTs = clampInt(p.raceStartTs, 0) || now;
+            st.raceMy = clampInt(p.raceMy, 0, RACE_TARGET);
+            st.raceClaimed = !!p.raceClaimed;
+            st.racePodiums = clampInt(p.racePodiums, 0);
+            st.raceWins = clampInt(p.raceWins, 0);
+            st.cupWeek = typeof p.cupWeek === "string" && p.cupWeek ? p.cupWeek : currentWeekKey(now);
+            st.cupStartTs = clampInt(p.cupStartTs, 0) || weekStartMs(now);
+            st.cupMy = clampInt(p.cupMy, 0);
+            st.cupClaimed = !!p.cupClaimed;
+            st.cupCrowns = clampInt(p.cupCrowns, 0);
+            st.badges = Array.isArray(p.badges) ? p.badges.slice(-12) : [];
+            st.rivalsCache = Array.isArray(p.rivalsCache) ? p.rivalsCache.slice(0, 20) : [];
+            st.fetchedAt = clampInt(p.fetchedAt, 0);
+            st.source = p.source === "cloud" ? "cloud" : "local";
+          }
+        }
+      } catch (_) {}
+      return st;
+    }
+
+    function saveCompeteState(st) {
+      safeStorageSet(K_COMPETE, JSON.stringify(st));
+      return st;
+    }
+
+    function getRivalRoster(st, count) {
+      var baseLv = gUnlocked();
+      var seed = gHashStr(st.cupWeek + ":" + st.raceId + ":" + getMyRefCode());
+      var merged = [];
+      var seen = {};
+      var myLow = gNick().toLowerCase();
+
+      function pushRival(obj) {
+        if (!obj || merged.length >= count) return;
+        var nm = String(obj.name || obj.display_name || "").replace(/[<>"'`|]/g, "").trim().slice(0, 16);
+        if (!nm || nm.toLowerCase() === myLow || seen[nm.toLowerCase()]) return;
+        if (/^(jogador|jugador|joueur|spieler|giocatore|玩家|(sweet)?(player|tester|test))$/i.test(nm)) return;   // apelido padrão e contas de teste não são rivais
+        seen[nm.toLowerCase()] = true;
+        merged.push({
+          name: nm,
+          avatar: obj.avatar === "menta" || obj.avatar_id === "menta" ? "menta" : "lila",
+          level: Math.max(1, clampInt(obj.level || obj.unlocked || baseLv, 1, 130)),
+          isCloud: !!obj.isCloud
+        });
+      }
+
+      if (Array.isArray(st.rivalsCache)) {
+        for (var i = 0; i < st.rivalsCache.length; i++) {
+          pushRival({ name: st.rivalsCache[i].n, avatar: st.rivalsCache[i].a, level: st.rivalsCache[i].l, isCloud: true });
+        }
+      }
+      var fallback = buildSeededRivals(seed, count + 4, baseLv);
+      for (var j = 0; j < fallback.length && merged.length < count; j++) {
+        pushRival(fallback[j]);
+      }
+      return merged.slice(0, count);
+    }
+
+    function getRaceStandings(nowMs) {
+      var now = nowMs || Date.now();
+      var st = loadCompeteState();
+      var elapsedHrs = Math.max(0, (now - st.raceStartTs) / 3600000);
+      var roster = getRivalRoster(st, 4);
+      var seed = gHashStr("race:" + st.raceId + ":" + getMyRefCode());
+
+      var players = [{
+        name: gNick(),
+        avatar: "lila",
+        level: gUnlocked(),
+        progress: Math.min(RACE_TARGET, st.raceMy),
+        isYou: true,
+        isCloud: false
+      }];
+
+      for (var i = 0; i < roster.length; i++) {
+        var r = roster[i];
+        var paceHrs = 1.6 + ((seed + i * 13) % 5) * 0.65; // deterministic rival pace
+        var rProg = Math.min(RACE_TARGET, Math.floor(elapsedHrs / paceHrs));
+        players.push({
+          name: r.name,
+          avatar: r.avatar,
+          level: r.level,
+          progress: rProg,
+          isYou: false,
+          isCloud: !!r.isCloud
+        });
+      }
+
+      players.sort(function (a, b) {
+        if (b.progress !== a.progress) return b.progress - a.progress;
+        if (a.isYou !== b.isYou) return a.isYou ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+
+      var myRank = 1;
+      for (var k = 0; k < players.length; k++) {
+        players[k].rank = k + 1;
+        if (players[k].isYou) myRank = k + 1;
+      }
+
+      var finished = st.raceMy >= RACE_TARGET;
+      return {
+        raceId: st.raceId,
+        target: RACE_TARGET,
+        myProgress: st.raceMy,
+        myRank: myRank,
+        podiumPlace: myRank,
+        finished: finished,
+        claimed: st.raceClaimed,
+        podiums: st.racePodiums,
+        wins: st.raceWins,
+        source: st.source,
+        players: players
+      };
+    }
+
+    function getCupStandings(nowMs) {
+      var now = nowMs || Date.now();
+      var st = loadCompeteState();
+      var wk = currentWeekKey(now);
+      var wkStart = weekStartMs(now);
+      if (st.cupWeek !== wk) {
+        st.cupWeek = wk;
+        st.cupStartTs = wkStart;
+        st.cupMy = 0;
+        st.cupClaimed = false;
+        saveCompeteState(st);
+      }
+      var elapsedDays = Math.max(0, Math.min(7, (now - st.cupStartTs) / DAY_MS));
+      var roster = getRivalRoster(st, CUP_RIVAL_COUNT);
+      var seed = gHashStr("cup:" + st.cupWeek + ":" + getMyRefCode());
+
+      var players = [{
+        name: gNick(),
+        avatar: "lila",
+        level: gUnlocked(),
+        trophies: st.cupMy,
+        isYou: true,
+        isCloud: false
+      }];
+
+      for (var i = 0; i < roster.length; i++) {
+        var r = roster[i];
+        var baseOffset = 10 + ((seed + i * 17) % 45);
+        var dailyRate = 18 + ((seed + i * 29) % 52);
+        var trophies = Math.round(baseOffset + elapsedDays * dailyRate);
+        players.push({
+          name: r.name,
+          avatar: r.avatar,
+          level: r.level,
+          trophies: trophies,
+          isYou: false,
+          isCloud: !!r.isCloud
+        });
+      }
+
+      players.sort(function (a, b) {
+        if (b.trophies !== a.trophies) return b.trophies - a.trophies;
+        if (a.isYou !== b.isYou) return a.isYou ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+
+      var myRank = 1;
+      for (var k = 0; k < players.length; k++) {
+        players[k].rank = k + 1;
+        if (players[k].isYou) myRank = k + 1;
+      }
+
+      var msLeft = Math.max(0, (st.cupStartTs + WEEK_MS) - now);
+      return {
+        weekKey: st.cupWeek,
+        msLeft: msLeft,
+        myRank: myRank,
+        myTrophies: st.cupMy,
+        claimed: st.cupClaimed,
+        crowns: st.cupCrowns,
+        source: st.source,
+        players: players
+      };
+    }
+
+    async function fetchRivals(force) {
+      if (_rivalsInFlight) return loadCompeteState().rivalsCache;
+      var st = loadCompeteState();
+      if (!force && st.fetchedAt && (Date.now() - st.fetchedAt) < 1800000 && st.rivalsCache.length >= 4) {
+        return st.rivalsCache;
+      }
+      var cfg = gCloudCfg();
+      if (!cfg || !cfg.ENABLED || !cfg.URL || !cfg.ANON_KEY || typeof fetch !== "function") {
+        return st.rivalsCache;
+      }
+
+      _rivalsInFlight = true;
+      var timer = 0;
+      try {
+        var url = String(cfg.URL).replace(/\/+$/, "") + "/rest/v1/profiles?select=display_name,avatar_id,level,unlocked&order=updated_at.desc&limit=30";
+        var opts = {
+          method: "GET",
+          headers: {
+            apikey: cfg.ANON_KEY,
+            Authorization: "Bearer " + cfg.ANON_KEY,
+            Accept: "application/json"
+          }
+        };
+        if (typeof AbortController === "function") {
+          var ac = new AbortController();
+          opts.signal = ac.signal;
+          timer = setTimeout(function () { try { ac.abort(); } catch (_) {} }, 4500);
+        }
+        var resp = await fetch(url, opts);
+        if (resp && resp.ok) {
+          var rows = await resp.json();
+          if (Array.isArray(rows) && rows.length) {
+            var myLow = gNick().toLowerCase();
+            var cleaned = [];
+            var seen = {};
+            for (var i = 0; i < rows.length && cleaned.length < 20; i++) {
+              var row = rows[i];
+              var nm = String((row && row.display_name) || "").replace(/[<>"'`|]/g, "").trim().slice(0, 16);
+              if (!nm || nm.length < 2 || nm.toLowerCase() === myLow || seen[nm.toLowerCase()]) continue;
+              seen[nm.toLowerCase()] = true;
+              cleaned.push({
+                n: nm,
+                a: row.avatar_id === "menta" ? "menta" : "lila",
+                l: Math.max(1, clampInt(row.unlocked || row.level || 1, 1, 130))
+              });
+            }
+            if (cleaned.length) {
+              var latest = loadCompeteState();
+              latest.rivalsCache = cleaned;
+              latest.fetchedAt = Date.now();
+              latest.source = "cloud";
+              saveCompeteState(latest);
+              refreshCompeteUI();
+              return cleaned;
+            }
+          }
+        }
+      } catch (_) {
+        // Fallback to deterministic local rivals cleanly with zero uncaught errors
+      } finally {
+        if (timer) clearTimeout(timer);
+        _rivalsInFlight = false;
+      }
+      return st.rivalsCache;
+    }
+
+    function recordStageClear(opts) {
+      var o = opts || {};
+      var st = loadCompeteState();
+      var wk = currentWeekKey();
+      if (st.cupWeek !== wk) {
+        st.cupWeek = wk;
+        st.cupStartTs = weekStartMs();
+        st.cupMy = 0;
+        st.cupClaimed = false;
+      }
+      var stars = clampInt(o.stars != null ? o.stars : 1, 1, 3);
+      var trophiesEarned = o.trophies != null ? clampInt(o.trophies, 1, 100) : (10 * stars);
+      st.cupMy += trophiesEarned;
+
+      var raceJustFinished = false;
+      if (!st.raceClaimed && st.raceMy < RACE_TARGET) {
+        st.raceMy = Math.min(RACE_TARGET, st.raceMy + 1);
+        if (st.raceMy >= RACE_TARGET) raceJustFinished = true;
+      }
+      saveCompeteState(st);
+      var race = getRaceStandings();
+      var cup = getCupStandings();
+      refreshCompeteUI();
+      if (raceJustFinished) {
+        gFlash(gPick("🏁 Corrida concluída! Resgate seu pódio!", "🏁 Sweet Race complete! Claim your podium!", "🏁 ¡Carrera completa! ¡Reclama tu podio!"));
+      }
+      return { race: race, cup: cup, trophiesEarned: trophiesEarned, raceJustFinished: raceJustFinished };
+    }
+
+    function recordDuelBonus(trophies) {
+      var st = loadCompeteState();
+      st.cupMy += clampInt(trophies || 25, 1, 100);
+      saveCompeteState(st);
+      refreshCompeteUI();
+    }
+
+    function claimRaceReward() {
+      var race = getRaceStandings();
+      if (!race.finished || race.claimed) return { ok: false, reason: "not_ready" };
+      var st = loadCompeteState();
+      st.raceClaimed = true;
+      var bal = 0, gems = 0, badge = "";
+      if (race.myRank === 1) {
+        bal = 250; gems = 15; badge = "gold_race_" + st.raceId;
+        st.raceWins += 1; st.racePodiums += 1; st.cupMy += 35;
+      } else if (race.myRank === 2) {
+        bal = 100; gems = 5; badge = "silver_race_" + st.raceId;
+        st.racePodiums += 1; st.cupMy += 20;
+      } else if (race.myRank === 3) {
+        bal = 50; gems = 2; badge = "bronze_race_" + st.raceId;
+        st.racePodiums += 1; st.cupMy += 10;
+      } else {
+        bal = 30; gems = 1;
+      }
+      if (badge && st.badges.indexOf(badge) < 0) st.badges.push(badge);
+      saveCompeteState(st);
+      try { if (bal > 0) addCoins(bal, "sweet_race_p" + race.myRank); } catch (_) {}
+      try { if (gems > 0) addGems(gems, "sweet_race_p" + race.myRank); } catch (_) {}
+      try { if (typeof window.renderRes === "function") window.renderRes(); } catch (_) {}
+      var msg = gPick(
+        "🏆 Pódio #" + race.myRank + "! +" + bal + " moedas · +" + gems + " gemas!",
+        "🏆 Podium #" + race.myRank + "! +" + bal + " coins · +" + gems + " gems!",
+        "🏆 ¡Podio #" + race.myRank + "! +" + bal + " monedas · +" + gems + " gemas!"
+      );
+      gFlash(msg);
+      refreshCompeteUI();
+      return { ok: true, rank: race.myRank, balance: bal, gems: gems, badge: badge, msg: msg };
+    }
+
+    function startNextRace() {
+      var st = loadCompeteState();
+      st.raceId += 1;
+      st.raceStartTs = Date.now();
+      st.raceMy = 0;
+      st.raceClaimed = false;
+      saveCompeteState(st);
+      fetchRivals(false);
+      refreshCompeteUI();
+      return getRaceStandings();
+    }
+
+    function claimCupReward() {
+      var cup = getCupStandings();
+      if (cup.claimed || cup.myTrophies <= 0) return { ok: false, reason: "not_ready" };
+      var st = loadCompeteState();
+      st.cupClaimed = true;
+      var bal = 0, gems = 0;
+      if (cup.myRank === 1) { bal = 250; gems = 15; st.cupCrowns += 1; }
+      else if (cup.myRank <= 3) { bal = 120; gems = 8; }
+      else if (cup.myRank <= 5) { bal = 60; gems = 3; }
+      else { bal = 25; gems = 1; }
+      saveCompeteState(st);
+      try { addCoins(bal, "sweet_cup_p" + cup.myRank); } catch (_) {}
+      try { addGems(gems, "sweet_cup_p" + cup.myRank); } catch (_) {}
+      try { if (typeof window.renderRes === "function") window.renderRes(); } catch (_) {}
+      refreshCompeteUI();
+      return { ok: true, rank: cup.myRank, balance: bal, gems: gems };
+    }
+
+    function fmtTimeLeft(ms) {
+      var s = Math.max(0, Math.floor(ms / 1000));
+      var d = Math.floor(s / 86400);
+      var h = Math.floor((s % 86400) / 3600);
+      var m = Math.floor((s % 3600) / 60);
+      if (d > 0) return d + "d " + h + "h";
+      return h + "h " + (m < 10 ? "0" + m : m) + "m";
+    }
+
+    function ensureCompeteStyles() {
+      if (typeof document === "undefined" || document.getElementById("dv-compete-style")) return;
+      var st = document.createElement("style");
+      st.id = "dv-compete-style";
+      st.textContent = [
+        "#dv-race-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;border:2px solid #ffe072;background:linear-gradient(180deg,#5b1fa6,#2f0a61);color:#fff;font-family:'Nunito',Arial,sans-serif;font-weight:900;font-size:12px;letter-spacing:.2px;box-shadow:0 3px 0 #170430,0 6px 14px rgba(0,0,0,.38);cursor:pointer;pointer-events:auto}",
+        "#dv-race-pill.ready{background:linear-gradient(180deg,#26d876,#089948);border-color:#fff59d;box-shadow:0 3px 0 #055e2c,0 0 14px rgba(38,216,118,.55)}",
+        "#dv-cal7-pill{display:inline-flex;align-items:center;gap:4px;padding:5px 11px;border-radius:999px;border:2px solid #ffe072;background:linear-gradient(180deg,#1fa2d6,#0d5f94);color:#fff;font-family:'Nunito',Arial,sans-serif;font-weight:900;font-size:11.5px;box-shadow:0 3px 0 #063455,0 6px 12px rgba(0,0,0,.32);cursor:pointer;pointer-events:auto}",
+        "#dv-cal7-pill.ready{background:linear-gradient(180deg,#ffb703,#e06d00);border-color:#fff8c4;box-shadow:0 3px 0 #7a3600,0 0 14px rgba(255,183,3,.55)}",
+        ".dv-c7-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 10px}",
+        ".dv-c7-tile{background:#fff;border:2px solid #ecc6da;border-radius:16px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:800;color:#5a1739}",
+        ".dv-c7-tile.done{background:#eafaf1;border-color:#26d876;color:#0b6b38}",
+        ".dv-c7-tile.now{background:linear-gradient(180deg,#fff9d9,#ffe58f);border-color:#f59e0b;box-shadow:0 0 12px rgba(245,158,11,.42)}",
+        ".dv-c7-tile.d7{grid-column:1 / -1;flex-direction:row;justify-content:center;gap:10px;padding:10px 12px;font-size:12.5px;background:linear-gradient(90deg,#fff3cd,#ffe0f0)}",
+        ".dv-c7-tile.d7.done{background:#eafaf1}",
+        ".dv-c7-tile .ic{font-size:20px;line-height:1}",
+        ".dv-c7-tile .dy{font-family:'Lilita One',Arial,sans-serif;font-size:12.5px;color:#8e0f4b}",
+        "#dv-support-pill,#dv-adboost-pill{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;border:2px solid #ffe072;color:#fff;font-family:'Nunito',Arial,sans-serif;font-weight:900;font-size:11.5px;box-shadow:0 3px 0 #260634,0 6px 12px rgba(0,0,0,.32);cursor:pointer;pointer-events:auto}",
+        "#dv-support-pill{background:linear-gradient(180deg,#ff6aa8,#c9145c)}",
+        "#dv-support-pill.gold{background:linear-gradient(180deg,#ffd43b,#d97706);color:#3a1900;border-color:#fff7c2}",
+        "#dv-adboost-pill{background:linear-gradient(180deg,#1fd870,#089246)}",
+        ".dv-cp-tabs{display:flex;gap:8px;margin:6px 0 12px}",
+        ".dv-cp-tab{flex:1;border:none;border-radius:999px;padding:8px 10px;font-weight:900;font-size:13px;cursor:pointer;background:#f0d6e4;color:#6e1d46}",
+        ".dv-cp-tab.on{background:linear-gradient(180deg,#ff5ca8,#c7145d);color:#fff;box-shadow:0 3px 0 #70062e}",
+        ".dv-cp-list{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;padding-right:2px;margin-bottom:10px;text-align:left}",
+        ".dv-cp-row{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid #efd0e0;border-radius:14px;padding:7px 10px;font-size:12.5px;font-weight:800;color:#4a1030}",
+        ".dv-cp-row.you{background:linear-gradient(180deg,#fff9d9,#ffec9e);border-color:#f5b400}",
+        ".dv-cp-rk{width:24px;text-align:center;font-weight:900;color:#8e0f4b}",
+        ".dv-cp-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+        ".dv-cp-bar{width:68px;height:10px;border-radius:99px;background:#ead6e1;overflow:hidden;flex-shrink:0}",
+        ".dv-cp-bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ff6aa8,#ffd43b)}",
+        ".dv-cp-val{min-width:44px;text-align:right;color:#8e0f4b;font-weight:900;font-size:12px}",
+        ".dv-cp-meta{font-size:11.5px;font-weight:800;color:#7a385c;margin:0 0 8px}"
+      ].join("\n");
+      document.head.appendChild(st);
+    }
+
+    function racePillLabel() {
+      var r = getRaceStandings();
+      return "🏆 #" + r.myRank + (r.finished && !r.claimed ? "!" : "/5");   // curto: as quatro pílulas cabem numa linha só do mapa
+    }
+
+    function mountMapPill() {
+      if (typeof document === "undefined") return;
+      ensureCompeteStyles();
+      var sub = document.querySelector("#s-map .dv-map-sub");
+      if (!sub || gUnlocked() < 4) return;   // mapa limpo nas primeiras fases
+      var pill = document.getElementById("dv-race-pill");
+      if (!pill) {
+        pill = document.createElement("button");
+        pill.type = "button";
+        pill.id = "dv-race-pill";
+        pill.setAttribute("aria-label", gPick("Corrida do Reino", "Sweet Race", "Carrera del Reino"));
+        pill.onclick = function () { openCompeteModal("race"); };
+        var ch = document.getElementById("dv-chapter-pill");
+        if (ch && ch.nextSibling) sub.insertBefore(pill, ch.nextSibling);
+        else sub.appendChild(pill);
+      }
+      var r = getRaceStandings();
+      pill.textContent = racePillLabel();
+      pill.classList.toggle("ready", !!(r.finished && !r.claimed));
+
+      // 7-Day Kingdom Login Calendar pill next to Sweet Race pill
+      var c7 = document.getElementById("dv-cal7-pill");
+      if (!c7) {
+        c7 = document.createElement("button");
+        c7.type = "button";
+        c7.id = "dv-cal7-pill";
+        c7.setAttribute("aria-label", gPick("Calendário do Reino 7 Dias", "7-Day Kingdom Calendar", "Calendario del Reino 7 Días"));
+        c7.onclick = function () { openCal7Modal(); };
+        if (pill.nextSibling) sub.insertBefore(c7, pill.nextSibling);
+        else sub.appendChild(c7);
+      }
+      var c7st = getCal7Status();
+      c7.classList.toggle("ready", !!c7st.canClaim);
+      c7.textContent = "📅 " + (c7st.canClaim ? c7st.day + "/7!" : c7st.streak + "/7");
+
+      // Supporter Pack ("Donates Reais") pill
+      var sup = isSupporter();
+      var sp = document.getElementById("dv-support-pill");
+      if (!sp && (sup || gUnlocked() >= 10)) {
+        sp = document.createElement("button");
+        sp.type = "button";
+        sp.id = "dv-support-pill";
+        sp.onclick = function () { openSupporterModal(); };
+        if (c7.nextSibling) sub.insertBefore(sp, c7.nextSibling);
+        else sub.appendChild(sp);
+      }
+      if (sp) {
+        sp.classList.toggle("gold", sup);
+        sp.textContent = sup ? "👑" : "💝";
+        sp.setAttribute("aria-label", sup ? gPick("Apoiador", "Supporter", "Mecenas") : gPick("Apoiar", "Support", "Apoyar"));
+      }
+
+      // Voluntary Rewarded Ad +Booster pill (visible only when AdMob can serve pre_booster)
+      var ab = document.getElementById("dv-adboost-pill");
+      var canAdBoost = !!(window.DV_ADS && typeof window.DV_ADS.canShow === "function" && window.DV_ADS.canShow("pre_booster"));
+      if (canAdBoost) {
+        if (!ab) {
+          ab = document.createElement("button");
+          ab.type = "button";
+          ab.id = "dv-adboost-pill";
+          ab.onclick = function () { if (typeof window.dvWatchPreBoosterAd === "function") window.dvWatchPreBoosterAd(); };
+          sub.appendChild(ab);
+          try { DV_COUNT.offer(ab, "map"); } catch (_) {}
+        }
+        ab.style.display = "inline-flex";
+        ab.textContent = gPick("📺 +Booster", "📺 +Booster", "📺 +Potenc.");
+      } else if (ab) {
+        ab.style.display = "none";
+      }
+    }
+
+    function isSupporter() {
+      return safeStorageGet(K_SUPPORTER) === "1";
+    }
+
+    function markSupporter() {
+      safeStorageSet(K_SUPPORTER, "1");
+      try { mountMapPill(); } catch (_) {}
+      track("supporter_ok", {});
+    }
+
+    function openSupporterModal() {
+      if (typeof document === "undefined") return;
+      ensureGrowthStyles();
+      var ov = document.getElementById("ov-dv-support");
+      if (!ov) {
+        ov = document.createElement("div");
+        ov.id = "ov-dv-support";
+        ov.className = "dv-g-ov";
+        document.body.appendChild(ov);
+      }
+      var sup = isSupporter();
+      var priceTxt = "$ 0.99";
+      try {
+        if (window.DV_IAP && typeof window.DV_IAP.priceOf === "function") {
+          priceTxt = window.DV_IAP.priceOf("MINI_COMBO_LIVES") || (getLang() === "pt" ? "R$ 5,49" : "$ 0.99");
+        } else {
+          priceTxt = getLang() === "pt" ? "R$ 5,49" : "$ 0.99";
+        }
+      } catch (_) {}
+      ov.innerHTML =
+        '<div class="dv-g-card" role="dialog" aria-modal="true">' +
+        '  <button type="button" class="dv-g-x" id="dv-sup-x">✕</button>' +
+        '  <div class="dv-g-mascots"><img src="assets/mascot_pandi_cheer.png" alt=""><img src="assets/mascot_mel_cheer.png" alt=""></div>' +
+        '  <h3>' + gPick("💝 Apoiar o Estúdio Sweetry", "💝 Support Sweetry Studio", "💝 Apoya a Sweetry Studio") + '</h3>' +
+        '  <p>' + (sup
+          ? gPick("👑 Obrigado! Você já possui o emblema Apoiador Oficial. Pode apoiar novamente quando quiser ganhar +1 h de vidas infinitas e 30 min de Esfera Colorida!",
+                  "👑 Thank you! You hold the Official Supporter badge. Support again anytime for +1h infinite lives and 30m Color Orb!",
+                  "👑 ¡Gracias! Ya tienes la insignia Mecenas Oficial. ¡Apoya cuando quieras por +1 h de vidas infinitas y 30 min de Esfera!")
+          : gPick("Ajude o jogo indie a crescer com novas fases e modos! Você recebe +1 h de vidas infinitas, 30 min de Esfera Colorida e o emblema dourado 👑 Apoiador Oficial no seu cartão de vitória.",
+                  "Help our indie team build more levels & modes! You receive +1h infinite lives, 30m Color Orb, and the golden 👑 Official Supporter badge on your win card.",
+                  "¡Ayuda al estudio indie a crear más niveles y modos! Recibes +1 h de vidas infinitas, 30 min de Esfera y la insignia dorada 👑 Mecenas Oficial.")) + '</p>' +
+        '  <div class="dv-g-btns"><button type="button" class="dv-g-btn green" id="dv-sup-buy">' + gPick("💝 Apoiar agora (", "💝 Support now (", "💝 Apoyar ahora (") + priceTxt + ')</button>' +
+        '  <button type="button" class="dv-g-btn" id="dv-sup-rate">' + gPick("⭐ Avaliar na Loja", "⭐ Rate on Google Play", "⭐ Valorar en la tienda") + '</button></div>' +
+        '</div>';
+      ov.classList.add("show");
+      document.getElementById("dv-sup-x").onclick = function () { ov.classList.remove("show"); };
+      document.getElementById("dv-sup-buy").onclick = function () {
+        ov.classList.remove("show");
+        track("supporter_click", {});
+        if (typeof window.dvBuySupporter === "function") window.dvBuySupporter();
+        else if (window.DV_IAP && typeof window.DV_IAP.buy === "function") window.DV_IAP.buy("MINI_COMBO_LIVES");
+        else window.open(PLAY_STORE_URL, "_blank", "noopener");
+      };
+      document.getElementById("dv-sup-rate").onclick = function () {
+        ov.classList.remove("show");
+        track("review_yes", { joy: 5, src: "supporter_modal" });
+        safeStorageSet(K_REV_DONE, "1");
+        try {
+          var C = window.Capacitor;
+          if (C && typeof C.isNativePlatform === "function" && C.isNativePlatform() && C.Plugins && C.Plugins.Browser) {
+            C.Plugins.Browser.open({ url: PLAY_STORE_URL }).catch(function () { window.open("market://details?id=com.sweetry.app", "_blank"); });
+          } else {
+            window.open(PLAY_STORE_URL, "_blank", "noopener");
+          }
+        } catch (_) {}
+      };
+    }
+
+    function refreshMapGrowthPills() {
+      try { mountMapPill(); } catch (_) {}
+    }
+
+    function refreshCompeteUI() {
+      if (typeof document === "undefined") return;
+      mountMapPill();
+      var ovPill = document.getElementById("ov-race-btn");
+      if (ovPill) ovPill.textContent = racePillLabel();
+      if (_compOpen) renderCompeteModal();
+    }
+
+    function renderCompeteModal() {
+      if (typeof document === "undefined") return;
+      ensureGrowthStyles();
+      ensureCompeteStyles();
+      var ov = document.getElementById("ov-dv-compete");
+      if (!ov) {
+        ov = document.createElement("div");
+        ov.id = "ov-dv-compete";
+        ov.className = "dv-g-ov";
+        document.body.appendChild(ov);
+      }
+      var race = getRaceStandings();
+      var cup = getCupStandings();
+      var medal = function (rk) { return rk === 1 ? "🥇" : (rk === 2 ? "🥈" : (rk === 3 ? "🥉" : ("#" + rk))); };
+      var bodyHtml = "";
+      var footHtml = "";
+
+      if (_compTab === "race") {
+        bodyHtml =
+          '<p class="dv-cp-meta">' + gPick(
+            "Vença 5 fases primeiro! 1º: +250 moedas · +15 gemas · pódio",
+            "Clear 5 stages first! 1st: +250 coins · +15 gems · badge",
+            "¡Supera 5 niveles primero! 1º: +250 monedas · +15 gemas · podio"
+          ) + '</p>' +
+          '<div class="dv-cp-list">' +
+          race.players.map(function (p) {
+            var pct = Math.round((p.progress / RACE_TARGET) * 100);
+            var safeN = p.name.replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; });
+            return '<div class="dv-cp-row' + (p.isYou ? ' you' : '') + '">' +
+              '<span class="dv-cp-rk">' + medal(p.rank) + '</span>' +
+              '<span class="dv-cp-nm">' + safeN + (p.isYou ? gPick(" (Você)", " (You)", " (Tú)") : '') + '</span>' +
+              '<span class="dv-cp-bar"><i style="width:' + pct + '%"></i></span>' +
+              '<span class="dv-cp-val">' + p.progress + '/' + RACE_TARGET + '</span>' +
+              '</div>';
+          }).join("") +
+          '</div>';
+        if (race.finished && !race.claimed) {
+          footHtml = '<button type="button" class="dv-g-btn" id="dv-cp-claim">' + gPick("Resgatar Pódio #" + race.myRank, "Claim Podium #" + race.myRank, "Reclamar Podio #" + race.myRank) + '</button>';
+        } else if (race.claimed) {
+          footHtml = '<button type="button" class="dv-g-btn sec" id="dv-cp-next">' + gPick("Nova Corrida", "Next Race", "Nueva Carrera") + '</button>';
+        } else {
+          footHtml = '<button type="button" class="dv-g-btn ghost" id="dv-cp-duel">' + gPick("⚔️ Desafiar Amigo", "⚔️ Duel a Friend", "⚔️ Desafiar Amigo") + '</button>';
+        }
+      } else {
+        bodyHtml =
+          '<p class="dv-cp-meta">' + gPick(
+            "Copa Doce · Termina em " + fmtTimeLeft(cup.msLeft) + " · Top 1: +250 moedas +15 gemas",
+            "Sweet Cup · Ends in " + fmtTimeLeft(cup.msLeft) + " · Top 1: +250 coins +15 gems",
+            "Copa Dulce · Termina en " + fmtTimeLeft(cup.msLeft) + " · Top 1: +250 monedas +15 gemas"
+          ) + '</p>' +
+          '<div class="dv-cp-list">' +
+          cup.players.map(function (p) {
+            var safeN = p.name.replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; });
+            return '<div class="dv-cp-row' + (p.isYou ? ' you' : '') + '">' +
+              '<span class="dv-cp-rk">' + medal(p.rank) + '</span>' +
+              '<span class="dv-cp-nm">' + safeN + (p.isYou ? gPick(" (Você)", " (You)", " (Tú)") : '') + '</span>' +
+              '<span class="dv-cp-val">🏆 ' + p.trophies + '</span>' +
+              '</div>';
+          }).join("") +
+          '</div>';
+        footHtml = (!cup.claimed && cup.myTrophies > 0)
+          ? '<button type="button" class="dv-g-btn" id="dv-cp-cup-claim">' + gPick("Resgatar Recompensa da Copa", "Claim Cup Reward", "Reclamar Recompensa") + '</button>'
+          : '<p class="dv-cp-meta" style="margin:0">' + gPick("Vença fases e duelos para subir na Copa!", "Win stages & duels to climb the Cup!", "¡Supera niveles y duelos para subir!") + '</p>';
+      }
+
+      ov.innerHTML =
+        '<div class="dv-g-card" role="dialog" aria-modal="true">' +
+        '  <button type="button" class="dv-g-x" id="dv-cp-x">✕</button>' +
+        '  <h3>' + (_compTab === "race" ? gPick("🏁 Corrida do Reino", "🏁 Sweet Race", "🏁 Carrera del Reino") : gPick("🏆 Copa Doce", "🏆 Sweet Cup", "🏆 Copa Dulce")) + '</h3>' +
+        '  <div class="dv-cp-tabs">' +
+        '    <button type="button" class="dv-cp-tab' + (_compTab === "race" ? ' on' : '') + '" id="dv-cp-tr">' + gPick("🏁 Corrida", "🏁 Race", "🏁 Carrera") + '</button>' +
+        '    <button type="button" class="dv-cp-tab' + (_compTab === "cup" ? ' on' : '') + '" id="dv-cp-tc">' + gPick("🏆 Copa", "🏆 Cup", "🏆 Copa") + '</button>' +
+        '  </div>' +
+        bodyHtml +
+        '  <div class="dv-g-btns">' + footHtml + '</div>' +
+        '</div>';
+
+      ov.classList.add("show");
+      document.getElementById("dv-cp-x").onclick = closeCompeteModal;
+      document.getElementById("dv-cp-tr").onclick = function () { _compTab = "race"; renderCompeteModal(); };
+      document.getElementById("dv-cp-tc").onclick = function () { _compTab = "cup"; renderCompeteModal(); };
+      var claimBtn = document.getElementById("dv-cp-claim");
+      if (claimBtn) claimBtn.onclick = function () { claimRaceReward(); };
+      var nextBtn = document.getElementById("dv-cp-next");
+      if (nextBtn) nextBtn.onclick = function () { startNextRace(); };
+      var cupClaimBtn = document.getElementById("dv-cp-cup-claim");
+      if (cupClaimBtn) cupClaimBtn.onclick = function () { claimCupReward(); };
+      var duelBtn = document.getElementById("dv-cp-duel");
+      if (duelBtn) duelBtn.onclick = function () { shareDuel({ m: "L" + gUnlocked(), s: race.myProgress * 1000, label: "Sweetry" }); };
+    }
+
+    function openCompeteModal(tab) {
+      _compTab = tab === "cup" ? "cup" : "race";
+      _compOpen = true;
+      renderCompeteModal();
+      fetchRivals(false);
+    }
+
+    function closeCompeteModal() {
+      _compOpen = false;
+      var ov = document.getElementById("ov-dv-compete");
+      if (ov) ov.classList.remove("show");
+    }
+
+    window.DV_COMPETE = {
+      getState: loadCompeteState,
+      getRaceStandings: getRaceStandings,
+      getCupStandings: getCupStandings,
+      recordStageClear: recordStageClear,
+      recordDuelBonus: recordDuelBonus,
+      claimRaceReward: claimRaceReward,
+      claimCupReward: claimCupReward,
+      startNextRace: startNextRace,
+      fetchRivals: fetchRivals,
+      mountMapPill: mountMapPill,
+      refreshUI: refreshCompeteUI,
+      openModal: openCompeteModal,
+      closeModal: closeCompeteModal
+    };
+
+    /* ---------- 6. Win Card Canvas (1080x1350) + Duel Target & Race Rank ---------- */
+    function loadImg(src) {
+      return new Promise(function (resolve) {
+        try {
+          var im = new Image();
+          im.crossOrigin = "anonymous";
+          im.onload = function () { resolve(im); };
+          im.onerror = function () { resolve(null); };
+          im.src = src;
+        } catch (_) { resolve(null); }
+      });
+    }
+
+    function drawStarShape(ctx, cx, cy, outerR, innerR, fill, stroke) {
+      ctx.beginPath();
+      for (var i = 0; i < 10; i++) {
+        var r = (i % 2 === 0) ? outerR : innerR;
+        var a = -Math.PI / 2 + i * (Math.PI / 5);
+        var px = cx + Math.cos(a) * r;
+        var py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) { ctx.lineWidth = 5; ctx.strokeStyle = stroke; ctx.stroke(); }
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    async function renderWinCardBlob(opts) {
+      var o = opts || {};
+      var code = getMyRefCode();
+      var stars = clampInt(o.stars != null ? o.stars : 3, 1, 3);
+      var scoreVal = clampInt(o.timeMs != null ? o.timeMs : (o.score || 0), 0);
+      var label = String(o.label || gPick("FASE CONCLUÍDA!", "LEVEL CLEAR!", "¡NIVEL SUPERADO!")).slice(0, 28);
+      var subLabel = String(o.subLabel || "").slice(0, 32);
+      var raceInfo = getRaceStandings();
+
+      var cvs = document.createElement("canvas");
+      cvs.width = 1080;
+      cvs.height = 1350;
+      var ctx = cvs.getContext("2d");
+
+      var imgs = await Promise.all([
+        loadImg("assets/home_bg_aaa.webp"),
+        loadImg("assets/logo_sweetry_aaa.png"),
+        loadImg("assets/mascot_pandi_cheer.png"),
+        loadImg("assets/mascot_mel_cheer.png")
+      ]);
+      var bg = imgs[0], logo = imgs[1], pandi = imgs[2], mel = imgs[3];
+
+      var baseG = ctx.createLinearGradient(0, 0, 0, 1350);
+      baseG.addColorStop(0, "#2f0b59");
+      baseG.addColorStop(0.55, "#1f0840");
+      baseG.addColorStop(1, "#120428");
+      ctx.fillStyle = baseG;
+      ctx.fillRect(0, 0, 1080, 1350);
+      if (bg && bg.naturalWidth) {
+        var sc = Math.max(1080 / bg.naturalWidth, 1350 / bg.naturalHeight);
+        var dw = bg.naturalWidth * sc, dh = bg.naturalHeight * sc;
+        ctx.drawImage(bg, (1080 - dw) / 2, (1350 - dh) / 2, dw, dh);
+      }
+      ctx.fillStyle = "rgba(22, 6, 42, 0.56)";
+      ctx.fillRect(0, 0, 1080, 1350);
+
+      ctx.save();
+      ctx.translate(540, 620);
+      for (var ray = 0; ray < 12; ray++) {
+        ctx.rotate((Math.PI * 2) / 12);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-75, -760);
+        ctx.lineTo(75, -760);
+        ctx.closePath();
+        ctx.fillStyle = ray % 2 === 0 ? "rgba(255, 224, 102, 0.09)" : "rgba(255, 110, 178, 0.05)";
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (logo && logo.naturalWidth) {
+        var lw = 700;
+        var lh = Math.round(logo.naturalHeight * lw / logo.naturalWidth);
+        ctx.drawImage(logo, (1080 - lw) / 2, 52, lw, lh);
+      } else {
+        ctx.textAlign = "center";
+        ctx.font = "900 84px Arial, sans-serif";
+        ctx.fillStyle = "#ffe066";
+        ctx.fillText("SWEETRY", 540, 170);
+      }
+
+      drawRoundedRect(ctx, 88, 336, 904, 640, 48);
+      var cardG = ctx.createLinearGradient(0, 336, 0, 976);
+      cardG.addColorStop(0, "#fff9fc");
+      cardG.addColorStop(1, "#ffe1ee");
+      ctx.fillStyle = cardG;
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = "#f5be41";
+      ctx.stroke();
+
+      // Top ribbon badge
+      drawRoundedRect(ctx, 180, 290, 720, 92, 46);
+      var ribG = ctx.createLinearGradient(0, 290, 0, 382);
+      ribG.addColorStop(0, "#ff5ca8");
+      ribG.addColorStop(1, "#be1056");
+      ctx.fillStyle = ribG;
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = "#ffe885";
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 42px Arial, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(label, 540, 338);
+
+      // Race Rank Badge inside top-left of card
+      drawRoundedRect(ctx, 300, 396, 480, 56, 28);
+      var rkG = ctx.createLinearGradient(0, 396, 0, 452);
+      rkG.addColorStop(0, "#5b1fa6");
+      rkG.addColorStop(1, "#2f0a61");
+      ctx.fillStyle = rkG;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#ffe072";
+      ctx.stroke();
+      ctx.font = "900 28px Arial, sans-serif";
+      ctx.fillStyle = "#ffe885";
+      var rkTxt = gPick("🏆 Corrida #" + raceInfo.myRank + "/5", "🏆 Race #" + raceInfo.myRank + "/5", "🏆 Carrera #" + raceInfo.myRank + "/5");
+      if (isSupporter()) rkTxt += "  •  " + gPick("👑 Apoiador", "👑 Supporter", "👑 Mecenas");
+      ctx.fillText(rkTxt, 540, 425);
+
+      // 3 Golden Stars
+      for (var s = 0; s < 3; s++) {
+        var sx = 360 + s * 180;
+        var sy = s === 1 ? 520 : 540;
+        var sr = s === 1 ? 68 : 54;
+        var earned = (s + 1) <= stars;
+        drawStarShape(ctx, sx, sy, sr, sr * 0.45, earned ? "#ffd43b" : "#d9c8d4", earned ? "#9a5b00" : "#aa96a6");
+      }
+
+      // Rival Duel Target Headline ("BATA MEU TEMPO" / "BEAT MY RECORD")
+      var duelHeadline = o.timeMs != null
+        ? gPick("⚔️ BATA MEU TEMPO", "⚔️ BEAT MY RECORD", "⚔️ SUPERA MI RÉCORD")
+        : gPick("⚔️ BATA MEU TEMPO • DESAFIO", "⚔️ BEAT MY RECORD", "⚔️ SUPERA MI RÉCORD");
+      ctx.font = "900 34px Arial, sans-serif";
+      ctx.fillStyle = "#b01256";
+      ctx.fillText(subLabel || duelHeadline, 540, 646);
+
+      ctx.font = "900 92px Arial, sans-serif";
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = "#4d0424";
+      var scoreTxt = o.timeMs != null ? (Math.round(scoreVal / 100) / 10) + "s" : scoreVal.toLocaleString();
+      ctx.strokeText(scoreTxt, 540, 740);
+      ctx.fillStyle = "#ffca28";
+      ctx.fillText(scoreTxt, 540, 740);
+
+      // Mascots Pandi & Mel framing the card
+      if (pandi && pandi.naturalWidth) {
+        var pw = 290;
+        var ph = Math.round(pandi.naturalHeight * pw / pandi.naturalWidth);
+        ctx.drawImage(pandi, 118, 940 - ph, pw, ph);
+      }
+      if (mel && mel.naturalWidth) {
+        var mw = 275;
+        var mh = Math.round(mel.naturalHeight * mw / mel.naturalWidth);
+        ctx.drawImage(mel, 1080 - mw - 118, 945 - mh, mw, mh);
+      }
+
+      // Duel / Friend Code Pill
+      drawRoundedRect(ctx, 130, 1022, 820, 122, 61);
+      var refG = ctx.createLinearGradient(0, 1022, 0, 1144);
+      refG.addColorStop(0, "#1ed672");
+      refG.addColorStop(1, "#068e43");
+      ctx.fillStyle = refG;
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+
+      var refHeading = gPick("CÓDIGO DE DUELO & AMIGO", "DUEL & FRIEND CODE", "CÓDIGO DE DUELO Y AMIGO");
+      ctx.font = "800 28px Arial, sans-serif";
+      ctx.fillStyle = "#dcffeb";
+      ctx.fillText(refHeading, 540, 1058);
+      ctx.font = "900 46px Arial, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(code, 540, 1106);
+
+      var foot = gPick("JOGUE AGORA • SWEETRY • 130 FASES", "PLAY NOW • SWEETRY • 130 LEVELS", "JUEGA AHORA • SWEETRY • 130 NIVELES");
+      ctx.font = "900 32px Arial, sans-serif";
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = "#190633";
+      ctx.strokeText(foot, 540, 1234);
+      ctx.fillStyle = "#ffe885";
+      ctx.fillText(foot, 540, 1234);
+
+      return await new Promise(function (resolve) {
+        try {
+          cvs.toBlob(function (blob) { resolve(blob || null); }, "image/png");
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function shareWinCard(opts) {
+      var o = opts || {};
+      var code = getMyRefCode();
+      var duelUrl = createDuelUrl({
+        m: o.mode || o.m || (o.level ? ("L" + o.level) : (String(o.label || "L1").replace(/\s+/g, ""))),
+        s: o.timeMs != null ? o.timeMs : (o.score || 0),
+        n: gNick(),
+        r: code
+      });
+      var scoreTxt = clampInt(o.timeMs != null ? o.timeMs : (o.score || 0), 0).toLocaleString();
+      var msg = gPick(
+        "⚔️ Acabei de fazer " + scoreTxt + " no Sweetry! Bata meu recorde ou use " + code + " para bônus inicial 🍬✨",
+        "⚔️ I just hit " + scoreTxt + " in Sweetry! Beat my record or use " + code + " for a starter bonus 🍬✨",
+        "⚔️ ¡Logré " + scoreTxt + " en Sweetry! Supera mi récord o usa " + code + " para bono inicial 🍬✨"
+      );
+
+      var blob = await renderWinCardBlob(o);
+      track("duel_share", { src: o.src || "win_card" });
+
+      var shared = false;
+      try {
+        if (blob && typeof File === "function" && navigator.share) {
+          var file = new File([blob], "sweetry-duel.png", { type: "image/png" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: "Sweetry", text: msg + " " + duelUrl, files: [file] });
+            shared = true;
+          }
+        }
+        if (!shared && navigator.share) {
+          await navigator.share({ title: "Sweetry", text: msg, url: duelUrl });
+          shared = true;
+        }
+      } catch (_) {}
+
+      if (!shared) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(msg + " " + duelUrl);
+          }
+        } catch (_) {}
+      }
+
+      var today = gDayKey();
+      if (safeStorageGet(K_SHARE_DAY) !== today) {
+        safeStorageSet(K_SHARE_DAY, today);
+        try { addCoins(50, "win_share"); } catch (_) {}
+        gFlash(gPick("🎉 Duelo pronto! +50 moedas de bônus hoje!", "🎉 Duel card ready! +50 daily bonus!", "🎉 ¡Tarjeta lista! +50 bono diario!"));
+      } else {
+        gFlash(gPick("⚔️ Link de duelo copiado! Código: " + code, "⚔️ Duel link copied! Code: " + code, "⚔️ ¡Enlace copiado! Código: " + code));
+      }
+      return { ok: true, shared: shared, hasBlob: !!blob, code: code, url: duelUrl };
+    }
+
+    /* ---------- 7. D1 / D2 / D4 / D7 Cohort Notifs + Churn Resurrection ---------- */
+    function reminderAt(days) {   // mesmo horário de hoje, limitado a 10:00–20:30, N dias de calendário à frente
+      var d = new Date(), min = Math.max(600, Math.min(1230, d.getHours() * 60 + d.getMinutes()));
+      d.setDate(d.getDate() + days);
+      d.setHours(0, min, 0, 0);
+      return d;
+    }
+
+    async function scheduleCohortNotifs() {
+      var LN = null;
+      try {
+        LN = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null;
+      } catch (_) {}
+      if (!LN) return { ok: false, reason: "no_plugin" };
+      try {
+        var perm = await LN.checkPermissions();
+        if (!perm || perm.display !== "granted") return { ok: false, reason: "no_perm" };
+        await LN.cancel({ notifications: [{ id: 10 }, { id: 11 }, { id: 12 }, { id: 13 }] });
+        var st = getCal7Status(), lv = gUnlocked();
+        var gift = function (day) {
+          var r = cal7RewardLabel(CAL7_REWARDS[day - 1]);
+          return [
+            gPick("🎁 Seu presente de hoje: " + r, "🎁 Today's gift: " + r, "🎁 Tu regalo de hoy: " + r),
+            gPick("É só abrir o Sweetry e pegar. Dia " + day + " de 7 do calendário.", "Just open Sweetry and grab it. Day " + day + " of 7 on the calendar.", "Solo abre Sweetry y tómalo. Día " + day + " de 7 del calendario.")
+          ];
+        };
+        var level = [
+          gPick("🍬 A fase " + lv + " está te esperando", "🍬 Level " + lv + " is waiting for you", "🍬 El nivel " + lv + " te espera"),
+          gPick("Pandi e Mel guardaram seu lugar. Bora continuar?", "Pandi and Mel saved your spot. Ready to keep going?", "Pandi y Mel guardaron tu lugar. ¿Seguimos?")
+        ];
+        var cal = lv >= 4;   // o calendário só abre na fase 4
+        var plan = [
+          { id: 10, days: 1, txt: cal ? gift(st.canClaim ? 1 : st.day % 7 + 1) : level },
+          cal && { id: 11, days: 2, txt: level },
+          { id: 12, days: 4, txt: cal ? gift(1) : level },
+          { id: 13, days: 7, txt: [   // presente real: checkChurnResurrection
+            gPick("✨ 15 min de vidas infinitas para você", "✨ 15 min of infinite lives for you", "✨ 15 min de vidas infinitas para ti"),
+            gPick("Volte ao Sweetry hoje e jogue sem perder vidas.", "Come back to Sweetry today and play without losing lives.", "Vuelve hoy a Sweetry y juega sin perder vidas.")
+          ] }
+        ].filter(Boolean);
+        await LN.schedule({
+          notifications: plan.map(function (n) {
+            return { id: n.id, title: n.txt[0], body: n.txt[1], schedule: { at: reminderAt(n.days) } };
+          })
+        });
+        return { ok: true, count: plan.length };
+      } catch (_) {
+        return { ok: false, reason: "error" };
+      }
+    }
+
+    function checkChurnResurrection() {
+      var now = Date.now();
+      var prevSeen = clampInt(safeStorageGet(K_LAST_SEEN) || 0, 0);
+      var lastGift = clampInt(safeStorageGet(K_CHURN_GIFT) || 0, 0);
+      var granted = false;
+      var sixDays = 6 * DAY_MS;
+
+      if (prevSeen > 0 && (now - prevSeen) >= sixDays && (now - lastGift) >= sixDays) {
+        try { addInfLives(15); } catch (_) {}
+        safeStorageSet(K_CHURN_GIFT, String(now));
+        granted = true;
+        setTimeout(function () {
+          gFlash(gPick(
+            "✨ Bem-vindo de volta! +15m de vidas infinitas ❤️∞!",
+            "✨ Welcome back! +15m infinite lives unlocked!",
+            "✨ ¡Bienvenido de vuelta! +15m de vidas infinitas!"
+          ));
+        }, 2200);
+      }
+      safeStorageSet(K_LAST_SEEN, String(now));
+      return { granted: granted, gapMs: prevSeen > 0 ? (now - prevSeen) : 0 };
+    }
+
+    /* ---------- 7b. 7-Day Kingdom Login Calendar (cm3_cal7_v1) ---------- */
+    var CAL7_REWARDS = [
+      { day: 1, icon: "🪙", balance: 50, gems: 0, booster: null, qty: 0, infMin: 0 },
+      { day: 2, icon: "🔨", balance: 0, gems: 0, booster: "hammer", qty: 1, infMin: 0 },
+      { day: 3, icon: "❤️∞", balance: 0, gems: 0, booster: null, qty: 0, infMin: 10 },
+      { day: 4, icon: "✚", balance: 0, gems: 0, booster: "cross", qty: 1, infMin: 0 },
+      { day: 5, icon: "🪙", balance: 100, gems: 0, booster: null, qty: 0, infMin: 0 },
+      { day: 6, icon: "❤️∞", balance: 0, gems: 0, booster: null, qty: 0, infMin: 15 },
+      { day: 7, icon: "🌈", balance: 0, gems: 20, booster: "colorbomb", qty: 1, infMin: 0 }
+    ];
+
+    function gYesterdayKey() {
+      var d = new Date();
+      d.setDate(d.getDate() - 1);
+      return String(d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate());
+    }
+
+    function cal7RewardLabel(r) {
+      if (r.day === 1) return gPick("+50 Moedas", "+50 Coins", "+50 Monedas");
+      if (r.day === 2) return gPick("+1 Martelo", "+1 Hammer", "+1 Martillo");
+      if (r.day === 3) return gPick("+10m Vidas ∞", "+10m ∞ Lives", "+10m Vidas ∞");
+      if (r.day === 4) return gPick("+1 Raio Cruzado", "+1 Cross Ray", "+1 Rayo Cruzado");
+      if (r.day === 5) return gPick("+100 Moedas", "+100 Coins", "+100 Monedas");
+      if (r.day === 6) return gPick("+15m Vidas ∞", "+15m ∞ Lives", "+15m Vidas ∞");
+      return gPick("+20 Gemas · +1 Esfera Arco-Íris", "+20 Gems · +1 Rainbow Sphere", "+20 Gemas · +1 Esfera Arcoíris");
+    }
+
+    function readCal7Raw() {
+      try {
+        var raw = safeStorageGet(K_CAL7);
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p && typeof p === "object") {
+            return {
+              lastDay: typeof p.lastDay === "string" ? p.lastDay : "",
+              streak: clampInt(p.streak, 0, 7),
+              totalClaims: clampInt(p.totalClaims, 0)
+            };
+          }
+        }
+      } catch (_) {}
+      return { lastDay: "", streak: 0, totalClaims: 0 };
+    }
+
+    function getCal7Status() {
+      var raw = readCal7Raw();
+      var today = gDayKey();
+      var yest = gYesterdayKey();
+      var canClaim = raw.lastDay !== today;
+      var day = 1;
+      if (!canClaim) {
+        day = Math.max(1, Math.min(7, raw.streak || 1));
+      } else if (raw.lastDay === yest && raw.streak > 0) {
+        day = raw.streak >= 7 ? 1 : (raw.streak + 1);
+      } else {
+        day = 1;
+      }
+      return {
+        canClaim: canClaim,
+        day: day,
+        streak: canClaim ? (raw.lastDay === yest ? raw.streak : 0) : Math.max(1, Math.min(7, raw.streak || 1)),
+        lastDay: raw.lastDay,
+        totalClaims: raw.totalClaims,
+        rewards: CAL7_REWARDS.map(function (r) { return Object.assign({}, r, { label: cal7RewardLabel(r) }); })
+      };
+    }
+
+    function claimCal7() {
+      var st = getCal7Status();
+      if (!st.canClaim) return { ok: false, reason: "already_today" };
+      var raw = readCal7Raw();
+      var day = st.day;
+      var rew = CAL7_REWARDS[day - 1];
+      var today = gDayKey();
+
+      safeStorageSet(K_CAL7, JSON.stringify({
+        lastDay: today,
+        streak: day,
+        totalClaims: raw.totalClaims + 1
+      }));
+
+      try { if (rew.balance > 0) addCoins(rew.balance, "cal7_d" + day); } catch (_) {}
+      try { if (rew.gems > 0) addGems(rew.gems, "cal7_d" + day); } catch (_) {}
+      try { if (rew.booster) addBooster(rew.booster, rew.qty || 1); } catch (_) {}
+      try { if (rew.infMin > 0) addInfLives(rew.infMin); } catch (_) {}
+      try { if (typeof window.renderRes === "function") window.renderRes(); } catch (_) {}
+      try { if (typeof window.renderHearts === "function") window.renderHearts(); } catch (_) {}
+      track("cal7_claim", { day: day });
+      var msg = gPick(
+        "📅 Dia " + day + " resgatado: " + cal7RewardLabel(rew) + "!",
+        "📅 Day " + day + " claimed: " + cal7RewardLabel(rew) + "!",
+        "📅 ¡Día " + day + " reclamado: " + cal7RewardLabel(rew) + "!"
+      );
+      gFlash(msg);
+      try { mountMapPill(); } catch (_) {}
+      if (_cal7Open) renderCal7Modal();
+      _cal7Claimed = true;
+      scheduleCohortNotifs();   // o lembrete de amanhã passa a citar o próximo presente
+      return { ok: true, day: day, reward: rew, msg: msg };
+    }
+
+    function renderCal7Modal() {
+      if (typeof document === "undefined") return;
+      ensureGrowthStyles();
+      ensureCompeteStyles();
+      var ov = document.getElementById("ov-dv-cal7");
+      if (!ov) {
+        ov = document.createElement("div");
+        ov.id = "ov-dv-cal7";
+        ov.className = "dv-g-ov";
+        document.body.appendChild(ov);
+      }
+      var st = getCal7Status();
+      var tiles = st.rewards.map(function (r) {
+        var done = st.canClaim ? (r.day <= st.streak) : (r.day <= st.day);
+        var isNow = st.canClaim && r.day === st.day;
+        var cls = "dv-c7-tile" + (r.day === 7 ? " d7" : "") + (done ? " done" : "") + (isNow ? " now" : "");
+        return '<div class="' + cls + '">' +
+          '<span class="dy">' + gPick("Dia " + r.day, "Day " + r.day, "Día " + r.day) + (done ? " ✓" : "") + '</span>' +
+          '<span class="ic">' + r.icon + '</span>' +
+          '<span>' + r.label + '</span>' +
+          '</div>';
+      }).join("");
+
+      ov.innerHTML =
+        '<div class="dv-g-card" role="dialog" aria-modal="true">' +
+        '  <button type="button" class="dv-g-x" id="dv-c7-x">✕</button>' +
+        '  <h3>' + gPick("📅 Calendário do Reino", "📅 Kingdom Calendar", "📅 Calendario del Reino") + '</h3>' +
+        '  <p>' + gPick("Volte todo dia para desbloquear recompensas crescentes!", "Check in daily for escalating kingdom rewards!", "¡Vuelve cada día para recompensas crecientes!") + '</p>' +
+        '  <div class="dv-c7-grid">' + tiles + '</div>' +
+        '  <div class="dv-g-btns">' +
+        (st.canClaim
+          ? '<button type="button" class="dv-g-btn" id="dv-c7-claim">' + gPick("Resgatar Dia " + st.day, "Claim Day " + st.day, "Reclamar Día " + st.day) + '</button>'
+          : '<button type="button" class="dv-g-btn ghost" id="dv-c7-ok">' + gPick("Volte amanhã! ✓", "Come back tomorrow! ✓", "¡Vuelve mañana! ✓") + '</button>') +
+        '  </div>' +
+        '</div>';
+      ov.classList.add("show");
+      document.getElementById("dv-c7-x").onclick = closeCal7Modal;
+      var cb = document.getElementById("dv-c7-claim");
+      if (cb) cb.onclick = function () { claimCal7(); };
+      var ob = document.getElementById("dv-c7-ok");
+      if (ob) ob.onclick = closeCal7Modal;
+    }
+
+    function openCal7Modal() {
+      _cal7Open = true;
+      renderCal7Modal();
+    }
+
+    function closeCal7Modal() {
+      _cal7Open = false;
+      var ov = document.getElementById("ov-dv-cal7");
+      if (ov) ov.classList.remove("show");
+      if (_cal7Claimed && typeof window.dvMaybeAskNotif === "function") { _cal7Claimed = false; setTimeout(window.dvMaybeAskNotif, 500); }
+    }
+
+    function maybeAutoOpenCal7() {
+      if (typeof document === "undefined" || _cal7AutoTried || gUnlocked() < 4) return false;
+      var st = getCal7Status();
+      if (!st.canClaim) return false;
+      _cal7AutoTried = true;
+      setTimeout(function () {
+        try {
+          if (document.body.getAttribute("data-screen") !== "s-map") return;
+          if (document.querySelector(".ov2.show,#ov.show")) return;
+          if (!getCal7Status().canClaim) return;
+          openCal7Modal();
+        } catch (_) {}
+      }, 450);
+      return true;
+    }
+
+    /* ---------- 7c. Out-of-Lives Viral Duel Rescue (once per day) ---------- */
+    function duelRescueUsedToday() {
+      return safeStorageGet(K_DUEL_RESCUE_DAY) === gDayKey();
+    }
+
+    function shareDuelRescue() {
+      var today = gDayKey();
+      if (duelRescueUsedToday()) {
+        var usedMsg = gPick(
+          "Você já resgatou o duelo diário de vidas hoje!",
+          "You already used today's duel life rescue!",
+          "¡Ya usaste el duelo diario de vidas hoy!"
+        );
+        gFlash(usedMsg);
+        return { ok: false, reason: "already_today", msg: usedMsg };
+      }
+
+      var lv = gUnlocked();
+      var url = createDuelUrl({ m: "L" + lv, s: Math.max(1000, lv * 1200), n: gNick(), r: getMyRefCode() });
+      var msg = gPick(
+        "⚔️ Desafio Sweetry! Bata meu recorde na Fase " + lv + "!",
+        "⚔️ Sweetry Duel! Beat my record on Level " + lv + "!",
+        "⚔️ ¡Duelo Sweetry! ¡Supera mi récord en el Nivel " + lv + "!"
+      );
+
+      var sharedVia = "clipboard";
+      try {
+        if (navigator.share) {
+          navigator.share({ title: "Sweetry Duel", text: msg, url: url }).catch(function () {});
+          sharedVia = "web_share";
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg + " " + url).catch(function () {});
+          sharedVia = "clipboard";
+        }
+      } catch (_) {}
+
+      safeStorageSet(K_DUEL_RESCUE_DAY, today);
+      try { addInfLives(15); } catch (_) {}
+      track("duel_share", { src: "nolives_rescue", m: "L" + lv });
+      try { if (typeof window.renderHearts === "function") window.renderHearts(); } catch (_) {}
+      try { if (typeof window.renderRes === "function") window.renderRes(); } catch (_) {}
+      try { if (typeof window.closeNoLives === "function") window.closeNoLives(); } catch (_) {}
+      try { mountMapPill(); } catch (_) {}
+
+      var okMsg = gPick(
+        "⚔️ Duelo compartilhado! +15m de Vidas ∞ ativadas!",
+        "⚔️ Duel shared! +15m ∞ Lives activated!",
+        "⚔️ ¡Duelo compartido! +15m de Vidas ∞ activadas!"
+      );
+      gFlash(okMsg);
+      return { ok: true, url: url, infMin: 15, day: today, sharedVia: sharedVia, msg: okMsg };
+    }
+
+    function autoDetectUrlRef() {
+      try {
+        if (typeof location === "undefined" || !location.search) return;
+        var q = new URLSearchParams(location.search);
+        var duel = q.get("duel");
+        if (duel) {
+          var dres = setActiveDuel(duel);
+          if (dres && dres.ok) {
+            setTimeout(function () { gFlash(dres.msg); }, 1600);
+          }
+        }
+        var ref = q.get("ref");
+        if (ref && validateRefCode(ref) && !safeStorageGet(K_REF_CLAIMED) && ref !== getMyRefCode()) {
+          setTimeout(function () {
+            var res = redeemFriendCode(ref);
+            if (res && res.ok) gFlash("🎁 " + res.msg);
+          }, 2200);
+        }
+      } catch (_) {}
+    }
+
+    /* ---------- 8. Modals: Referral/Duel Code & Smart In-App Review ---------- */
+    function ensureGrowthStyles() {
+      if (typeof document === "undefined" || document.getElementById("dv-growth-style")) return;
+      var st = document.createElement("style");
+      st.id = "dv-growth-style";
+      st.textContent = [
+        ".dv-g-ov{position:fixed;inset:0;z-index:280;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(10,3,24,.82);backdrop-filter:blur(6px)}",
+        ".dv-g-ov.show{display:flex}",
+        ".dv-g-card{width:min(360px,92vw);max-height:88vh;overflow-y:auto;border-radius:26px;padding:20px 18px 18px;text-align:center;background:linear-gradient(180deg,#fff9fc 0%,#ffe3f0 100%);border:3.5px solid #f5be41;box-shadow:0 22px 54px rgba(0,0,0,.68);color:#4a1030;position:relative;font-family:'Nunito',Arial,sans-serif}",
+        ".dv-g-x{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:2px solid #fff;background:#d81b60;color:#fff;font-weight:900;font-size:15px;cursor:pointer}",
+        ".dv-g-mascots{display:flex;justify-content:center;gap:8px;margin:0 auto 6px}",
+        ".dv-g-mascots img{width:68px;height:68px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.28))}",
+        ".dv-g-card h3{margin:2px 0 6px;font-family:'Lilita One',Arial,sans-serif;font-size:22px;color:#8e0f4b}",
+        ".dv-g-card p{margin:0 0 12px;font-size:13.5px;font-weight:700;color:#6c284b;line-height:1.4}",
+        ".dv-g-code{background:#fff;border:2px dashed #d81b60;border-radius:14px;padding:10px;font-family:'Lilita One',monospace;font-size:22px;letter-spacing:1.2px;color:#8e0f4b;margin:0 0 10px;user-select:all}",
+        ".dv-g-inp{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:14px;border:2px solid #d59eb9;font-size:14px;font-weight:800;color:#4a1030;text-align:center;margin:0 0 8px;background:#fff}",
+        ".dv-g-btns{display:flex;flex-direction:column;gap:8px}",
+        ":where(.dv-g-card) button{font-family:inherit}",
+        ".dv-g-btn{border:none;border-radius:999px;padding:11px 16px;font-weight:900;font-size:14.5px;cursor:pointer;color:#fff;background:linear-gradient(180deg,#26d876,#089948);box-shadow:0 4px 0 #055e2c}",
+        ".dv-g-btn.sec{background:linear-gradient(180deg,#ff6aa8,#cc145a);box-shadow:0 4px 0 #70062e}",
+        ".dv-g-btn.duel{background:linear-gradient(180deg,#7c3aed,#4c1d95);box-shadow:0 4px 0 #2e1065}",
+        ".dv-g-btn.ghost{background:#e7e9f2;color:#33394f;box-shadow:0 3px 0 #b8bdd0}",
+        ".dv-g-sep{border:none;border-top:2px dashed #e7b8d0;margin:12px 0 10px}",
+        ".dv-g-msg{font-size:12.5px;font-weight:800;min-height:18px;margin-top:6px;color:#0a7d3c}"
+      ].join("\n");
+      document.head.appendChild(st);
+    }
+
+    function openReferralModal() {
+      if (typeof document === "undefined") return;
+      ensureGrowthStyles();
+      var ov = document.getElementById("ov-dv-ref");
+      if (!ov) {
+        ov = document.createElement("div");
+        ov.id = "ov-dv-ref";
+        ov.className = "dv-g-ov";
+        document.body.appendChild(ov);
+      }
+      var myCode = getMyRefCode();
+      var claimed = safeStorageGet(K_REF_CLAIMED);
+      var activeDuel = getActiveDuel();
+      ov.innerHTML =
+        '<div class="dv-g-card" role="dialog" aria-modal="true">' +
+        '  <button type="button" class="dv-g-x" id="dv-ref-x">✕</button>' +
+        '  <div class="dv-g-mascots"><img src="assets/mascot_pandi_cheer.png" alt=""><img src="assets/mascot_mel_cheer.png" alt=""></div>' +
+        '  <h3>' + gPick("Amigos & Duelos", "Friends & Duels", "Amigos y Duelos") + '</h3>' +
+        '  <p>' + gPick("Compartilhe seu código ou resgate um por +10 gemas e 15m ❤️∞!", "Share your code or redeem one for +10 gems & 15m ∞ lives!", "¡Comparte tu código o canjea uno por +10 gemas y 15m ∞ vidas!") + '</p>' +
+        '  <div class="dv-g-code" id="dv-ref-mine">' + myCode + '</div>' +
+        '  <div class="dv-g-btns">' +
+        '    <button type="button" class="dv-g-btn sec" id="dv-ref-share">' + gPick("📤 Compartilhar Meu Código", "📤 Share My Code", "📤 Compartir Mi Código") + '</button>' +
+        (claimed
+          ? '<p style="margin:4px 0 0;color:#0a7d3c">✓ ' + gPick("Resgatado: ", "Redeemed: ", "Canjeado: ") + claimed + '</p>'
+          : '<input type="text" class="dv-g-inp" id="dv-ref-inp" placeholder="SWEET-XXXXXX" maxlength="12">' +
+            '<button type="button" class="dv-g-btn" id="dv-ref-go">' + gPick("Resgatar Código", "Redeem Code", "Canjear Código") + '</button>') +
+        '  </div>' +
+        '  <hr class="dv-g-sep">' +
+        '  <p style="margin:0 0 8px">' + gPick("⚔️ Cole um link ou código de duelo:", "⚔️ Paste a duel link or token:", "⚔️ Pega un enlace o código de duelo:") + '</p>' +
+        (activeDuel
+          ? '<p style="margin:0 0 8px;color:#5b1fa6">🎯 ' + activeDuel.n + ' · ' + activeDuel.m + ' (' + activeDuel.s.toLocaleString() + ')</p>'
+          : '') +
+        '  <input type="text" class="dv-g-inp" id="dv-duel-inp" placeholder="?duel=...">' +
+        '  <div class="dv-g-btns">' +
+        '    <button type="button" class="dv-g-btn duel" id="dv-duel-go">' + gPick("⚔️ Aceitar Duelo", "⚔️ Accept Duel", "⚔️ Aceptar Duelo") + '</button>' +
+        '  </div>' +
+        '  <div class="dv-g-msg" id="dv-ref-msg"></div>' +
+        '</div>';
+      _refOpen = true;
+      ov.classList.add("show");
+      document.getElementById("dv-ref-x").onclick = function () { _refOpen = false; ov.classList.remove("show"); };
+      document.getElementById("dv-ref-share").onclick = function () {
+        shareInvite("ref_modal");
+        var m = document.getElementById("dv-ref-msg");
+        if (m) m.textContent = gPick("Convite pronto para enviar!", "Invite ready to share!", "¡Invitación lista!");
+      };
+      var goBtn = document.getElementById("dv-ref-go");
+      if (goBtn) {
+        goBtn.onclick = function () {
+          var inp = document.getElementById("dv-ref-inp");
+          var res = redeemFriendCode(inp ? inp.value : "");
+          var m = document.getElementById("dv-ref-msg");
+          if (m) { m.style.color = res.ok ? "#0a7d3c" : "#b81148"; m.textContent = res.msg; }
+          if (res.ok) setTimeout(function () { openReferralModal(); }, 950);
+        };
+      }
+      var duelBtn = document.getElementById("dv-duel-go");
+      if (duelBtn) {
+        duelBtn.onclick = function () {
+          var dinp = document.getElementById("dv-duel-inp");
+          var dres = setActiveDuel(dinp ? dinp.value : "");
+          var m = document.getElementById("dv-ref-msg");
+          if (m) { m.style.color = dres.ok ? "#5b1fa6" : "#b81148"; m.textContent = dres.msg; }
+          if (dres.ok) setTimeout(function () { openReferralModal(); }, 950);
+        };
+      }
+    }
+
+    function maybeAskReview(ctx) {
+      var c = ctx || {}, C = window.Capacitor, P = C && C.Plugins && C.Plugins.DVBuildInfo;
+      if (!P || typeof P.review !== "function") return { shown: false, reason: "no_native" };   // app anterior à 1.0.12
+      if (safeStorageGet(K_REV_DONE) === "1") return { shown: false, reason: "already_done" };
+      if (!safeStorageGet("dv_notif_ask")) return { shown: false, reason: "notif_first" };   // nunca na mesma vitória da pergunta dos lembretes
+      if (Date.now() - Number(safeStorageGet(K_REV_LAST) || 0) < 14 * DAY_MS) return { shown: false, reason: "cooldown" };
+
+      var arcadeWins = 0;
+      try { arcadeWins = getProgression().totalWins || 0; } catch (_) {}
+      if (gUnlocked() < 8 && arcadeWins < 2) return { shown: false, reason: "too_early" };
+      var joyScore = (clampInt(c.stars || 0, 0, 3) === 3 ? 2.0 : 0) + (clampInt(c.streak || 0, 0) >= 3 ? 1.5 : 0) + (c.isBossOrArcade ? 2.0 : 0) + (clampInt(c.tries || 0, 0) === 0 ? 1.0 : 0) - 3.0 * _recentLosses;
+      if (joyScore < 3.0) return { shown: false, reason: "low_joy", joyScore: joyScore };
+
+      safeStorageSet(K_REV_LAST, String(Date.now()));
+      track("review_ask", { joyScore: joyScore });
+      P.review().catch(function () {});   // o Google decide se o cartão aparece
+      return { shown: true, joyScore: joyScore };
+    }
+
+    bumpSession();
+    checkChurnResurrection();
+    if (typeof document !== "undefined") {
+      var onBoot = function () {
+        autoDetectUrlRef();
+        mountMapPill();
+        setTimeout(function () { try { fetchRivals(false); } catch (_) {} }, 2500);
+        setTimeout(function () { try { scheduleCohortNotifs(); } catch (_) {} }, 3500);
+      };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", onBoot);
+      else onBoot();
+    }
+
+    window.DV_GROWTH = {
+      track: track,
+      getFunnelReport: getFunnelReport,
+      getDdaAssist: getDdaAssist,
+      pickAssistedColor: pickAssistedColor,
+      getMyRefCode: getMyRefCode,
+      validateRefCode: validateRefCode,
+      redeemFriendCode: redeemFriendCode,
+      inviteUrl: inviteUrl,
+      shareInvite: shareInvite,
+      createDuelUrl: createDuelUrl,
+      parseDuelToken: parseDuelToken,
+      getActiveDuel: getActiveDuel,
+      setActiveDuel: setActiveDuel,
+      clearActiveDuel: clearActiveDuel,
+      checkDuelVictory: checkDuelVictory,
+      shareDuel: shareDuel,
+      renderWinCardBlob: renderWinCardBlob,
+      shareWinCard: shareWinCard,
+      openReferralModal: openReferralModal,
+      maybeAskReview: maybeAskReview,
+      isSupporter: isSupporter,
+      markSupporter: markSupporter,
+      openSupporterModal: openSupporterModal,
+      refreshMapGrowthPills: refreshMapGrowthPills,
+      scheduleCohortNotifs: scheduleCohortNotifs,
+      checkChurnResurrection: checkChurnResurrection,
+      getCal7Status: getCal7Status,
+      claimCal7: claimCal7,
+      openCal7Modal: openCal7Modal,
+      closeCal7Modal: closeCal7Modal,
+      maybeAutoOpenCal7: maybeAutoOpenCal7,
+      duelRescueUsedToday: duelRescueUsedToday,
+      shareDuelRescue: shareDuelRescue,
+      compete: window.DV_COMPETE
+    };
+  }
+})();
