@@ -6,28 +6,28 @@
       "created": "2026-12-12T03:26:45Z"
     },
     "11": {
-      "version": "1.0.9-ota11",
-      "files_url": "https://sweetrygame.github.io/ota/1.0.9-ota11.json",
+      "version": "1.0.9-ota12",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.9-ota12.json",
       "files": 299,
       "changed_vs_store": 177,
-      "download_bytes": 18770462,
-      "created": "2026-12-23T09:32:44Z"
+      "download_bytes": 18792457,
+      "created": "2026-12-24T00:28:23Z"
     },
     "12": {
-      "version": "1.0.10-ota6",
-      "files_url": "https://sweetrygame.github.io/ota/1.0.10-ota6.json",
+      "version": "1.0.10-ota7",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.10-ota7.json",
       "files": 299,
       "changed_vs_store": 138,
-      "download_bytes": 6122158,
-      "created": "2026-12-23T09:32:44Z"
+      "download_bytes": 6144153,
+      "created": "2026-12-24T00:28:23Z"
     },
     "13": {
-      "version": "1.0.11-ota5",
-      "files_url": "https://sweetrygame.github.io/ota/1.0.11-ota5.json",
+      "version": "1.0.11-ota6",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.11-ota6.json",
       "files": 299,
-      "changed_vs_store": 9,
-      "download_bytes": 1530978,
-      "created": "2026-12-23T09:32:44Z"
+      "changed_vs_store": 10,
+      "download_bytes": 1755238,
+      "created": "2026-12-24T00:28:23Z"
     }
   }
 }
