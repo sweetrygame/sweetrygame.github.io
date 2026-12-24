@@ -118,7 +118,7 @@ Confirmo que desejo excluir permanentemente minha conta e dados associados no Sw
       <tr><th>Tipo de dado</th><th>Ação</th><th>Prazo</th></tr>
     </thead>
     <tbody>
-      <tr><td>Conta de autenticação (<code>auth.users</code>: e-mail, ID do provedor Google/Facebook/Apple)</td><td><strong>Excluído permanentemente</strong></td><td>Imediato no app · até 30 dias via e-mail</td></tr>
+      <tr><td>Conta de autenticação (<code>auth.users</code>: e-mail, ID do provedor Google/Facebook/Apple e, de quem entrou com o Google, o nome e o endereço da foto de perfil)</td><td><strong>Excluído permanentemente</strong></td><td>Imediato no app · até 30 dias via e-mail</td></tr>
       <tr><td>Perfil e Cloud Save (<code>profiles</code>, <code>cloud_saves</code>: apelido, avatar, fases, moedas, gemas)</td><td><strong>Excluído permanentemente</strong> (cascade)</td><td>Imediato no app · até 30 dias via e-mail</td></tr>
       <tr><td>Placar no Ranking Global (<code>leaderboard_scores</code>)</td><td><strong>Excluído permanentemente</strong> (cascade)</td><td>Imediato no app · até 30 dias via e-mail</td></tr>
       <tr><td>Progresso local neste aparelho (<code>localStorage</code> / <code>@capacitor/preferences</code>)</td><td><strong>Limpo imediatamente</strong> (ao usar exclusão no app)</td><td>Imediato</td></tr>
@@ -136,7 +136,7 @@ Confirmo que desejo excluir permanentemente minha conta e dados associados no Sw
   <ol>
     <li>Open <strong>Sweetry</strong> on your device;</li>
     <li>Open <strong>Profile → Delete my account</strong> or <strong>Settings ⚙ → Delete account / data</strong>;</li>
-    <li>Confirm by tapping <strong>Yes, delete everything</strong>. Your Supabase auth user, profile, cloud save, leaderboard entries, and local progress are wiped immediately. Statistics to Google (Google Analytics, version 1.0.14 on) are turned off and their identifier is erased from the device; data already sent leaves Google Analytics after 2 months, in Google's monthly clean-up. If you play again and accept the Terms, statistics start over with a new identifier, unless you turn them off in Settings.</li>
+    <li>Confirm by tapping <strong>Yes, delete everything</strong>. Your Supabase auth user (including the name and profile photo address of your Google account, if you signed in with Google), profile, cloud save, leaderboard entries, and local progress are wiped immediately. Statistics to Google (Google Analytics, version 1.0.14 on) are turned off and their identifier is erased from the device; data already sent leaves Google Analytics after 2 months, in Google's monthly clean-up. If you play again and accept the Terms, statistics start over with a new identifier, unless you turn them off in Settings.</li>
   </ol>
 
   <h2>Option 2 — Web / Email Request (if app is uninstalled)</h2>
