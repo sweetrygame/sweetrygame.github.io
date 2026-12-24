@@ -1,6 +1,7 @@
 /* O recado vira vídeo (MP4 na vertical), feito no próprio aparelho: joga sozinho, desenha quadro a quadro e grava com a música.
    Nada sobe para servidor nenhum. Só é baixado quando a pessoa pede (recado.js).
-   RecadoVideo({de,para,msg}, oca, {chegou,cab,faca,url,gancho}, avanco) -> Promise de Blob                                   */
+   RecadoVideo({de,para,msg}, oca, {chegou,cab,faca,url, gancho,topo,pe}, avanco, escala) -> Promise de Blob
+   gancho, topo e pe só os vídeos de divulgação usam (shorts.js): a frase da abertura e a margem dos botões do TikTok   */
 (function(){
 'use strict';
 var FPS=30, SR=44100, L=360, A=640, ABRE=1.7, FINAL=8.8, CARTAZ=3.6;
@@ -11,8 +12,8 @@ function suave(t){ return t<=0?0:t>=1?1:t*t*(3-2*t); }
 
 /* ---------- a cena: o motor do recado mais a abertura, o endereço e o cartaz do final ---------- */
 function Cena(r,oca,t,img,som,escala){
-  var cv=document.createElement('canvas'), g=cv.getContext('2d'), agora=0, acabou=0, d=escala||2;
-  var o={msg:r.msg,oca:oca,cab:t.cab,auto:true,parado:true,som:som,topo:34,pe:58,reserva:0,fim:function(){ acabou=agora; }}, j=Recado.Jogo(cv,o); j.mede(L,A,d);
+  var cv=document.createElement('canvas'), g=cv.getContext('2d'), agora=0, acabou=0, d=escala||2, pe=t.pe||58, base=A-pe+58;
+  var o={msg:r.msg,oca:oca,cab:t.cab,auto:true,parado:true,som:som,topo:t.topo||34,pe:pe,reserva:0,fim:function(){ acabou=agora; }}, j=Recado.Jogo(cv,o); j.mede(L,A,d);
   function fonte(f){ return '400 '+f+'px "Lilita One","Baloo 2","Trebuchet MS",sans-serif'; }
   function caixa(x,y,w,h,q){ g.beginPath(); g.moveTo(x+q,y); g.arcTo(x+w,y,x+w,y+h,q); g.arcTo(x+w,y+h,x,y+h,q); g.arcTo(x,y+h,x,y,q); g.arcTo(x,y,x+w,y,q); g.closePath(); }
   function linhas(txt,f,larg){ var p=txt.split(' '),l=[''],i; g.font=fonte(f); for(i=0;i<p.length;i++){ var c=l[l.length-1]?l[l.length-1]+' '+p[i]:p[i]; if(g.measureText(c).width>larg&&l[l.length-1]) l.push(p[i]); else l[l.length-1]=c; } return l; }
@@ -22,12 +23,12 @@ function Cena(r,oca,t,img,som,escala){
     j.passo(dt); j.desenha(); g.setTransform(d,0,0,d,0,0);
     var e=j.estado(), meio=(e.by+e.by+e.S*6)/2, a, k;
     // endereço sempre à vista
-    if(!acabou||agora-acabou<FINAL-CARTAZ){ g.font=fonte(15); k=g.measureText(t.url).width; g.fillStyle='rgba(24,6,44,.5)'; caixa(L/2-k/2-13,A-45,k+26,28,14); g.fill(); g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff'; g.fillText(t.url,L/2,A-30.5); }
+    if(!acabou||agora-acabou<FINAL-CARTAZ){ g.font=fonte(15); k=g.measureText(t.url).width; g.fillStyle='rgba(24,6,44,.5)'; caixa(L/2-k/2-13,base-45,k+26,28,14); g.fill(); g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff'; g.fillText(t.url,L/2,base-30.5); }
     // abertura
     a=1-suave((agora-ABRE)/.35); if(a>0){ g.save(); g.globalAlpha=a; g.fillStyle='rgba(38,8,70,.66)'; g.fillRect(0,e.by-14,L,A-e.by+14); k=.92+.08*suave(agora/.3); g.translate(L/2,meio); g.scale(k,k); g.translate(-L/2,-meio); if(img.pandi) g.drawImage(img.pandi,L/2-74,e.by-52,148,148); texto(t.gancho||t.chegou,meio+52,40,L-36,3,'#fff','rgba(30,4,56,.9)'); g.restore(); }
     // cartaz do final
-    if(acabou){ a=suave((agora-acabou-(FINAL-CARTAZ))/.45); if(a>0){ g.save(); g.translate(0,(1-a)*(A-e.by+30)); g.fillStyle='#fff6e4'; caixa(18,e.by-6,L-36,A-e.by-14,24); g.fill(); g.lineWidth=4; g.strokeStyle='#ffd95e'; g.stroke();
-        if(img.pandi) g.drawImage(img.pandi,L/2-66,e.by+2,132,132); texto(t.faca,e.by+158,30,L-76,2,'#d81b60'); g.font=fonte(20); k=Math.min(1,(L-92)/g.measureText(t.url).width); g.font=fonte(20*k); k=g.measureText(t.url).width; g.fillStyle='#1fa84a'; caixa(L/2-k/2-18,e.by+206,k+36,44,22); g.fill(); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t.url,L/2,e.by+229); [0,4,2,5,3].forEach(function(q,i){ var y=e.by+306-Math.abs(Math.sin((agora-acabou)*5-i*.5))*9; g.drawImage(img.doces,q*128,0,128,128,L/2-125+i*50,y-25,50,50); }); g.restore(); } }
+    if(acabou){ a=suave((agora-acabou-(FINAL-CARTAZ))/.45); if(a>0){ g.save(); g.translate(0,(1-a)*(A-e.by+30)); g.fillStyle='#fff6e4'; caixa(18,e.by-6,L-36,base-e.by-14,24); g.fill(); g.lineWidth=4; g.strokeStyle='#ffd95e'; g.stroke();
+        if(img.pandi) g.drawImage(img.pandi,L/2-66,e.by+2,132,132); texto(t.faca,e.by+158,30,L-76,2,'#d81b60'); g.font=fonte(20); k=Math.min(1,(L-92)/g.measureText(t.url).width); g.font=fonte(20*k); k=g.measureText(t.url).width; g.fillStyle='#1fa84a'; caixa(L/2-k/2-18,e.by+206,k+36,44,22); g.fill(); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t.url,L/2,e.by+229); if(base-e.by>350) [0,4,2,5,3].forEach(function(q,i){ var y=e.by+306-Math.abs(Math.sin((agora-acabou)*5-i*.5))*9; g.drawImage(img.doces,q*128,0,128,128,L/2-125+i*50,y-25,50,50); }); g.restore(); } }
     return acabou&&agora>=acabou+FINAL;
   }
   for(var q=0;q<30;q++) j.passo(1/30);   // o primeiro quadro já sai com os doces no lugar: é a capa do vídeo
