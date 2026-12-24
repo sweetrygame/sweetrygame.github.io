@@ -81,7 +81,7 @@ function Jogo(cv,o){
   var g=cv.getContext('2d'), N=6, TIPOS=[0,2,3,4,5], W=0,H=0,dpr=1,S=50,bx=0,by=0,cartao={};
   var tempo=0, fase='livre', ft=0, parado=0, m=[], troca=null, fila=null, toque=null, marcado=null;
   var letras=[], ordem=[], prox=0, chegou=0, voos=[], ultima=0, iNota=0, part=[], raios=[], dica=null, jogou=0;
-  var fim=0, alvo=[], fundo=null, folha=null, glifos={}, cabF=20, treme=0;
+  var fim=0, alvo=[], fundo=null, folha=null, glifos={}, cabF=20, cabY=0, treme=0;
   var pal=o.msg.split(' ').map(letrasDe), mus=MUS[o.oca];
   pal.forEach(function(p,i){ p.forEach(function(ch){ letras.push({ch:ch,p:i,on:false,t:0,cor:0,x:0,y:0,w:0}); }); });
   ordem=letras.map(function(_,i){return i;}); embaralha(ordem);
@@ -93,9 +93,9 @@ function Jogo(cv,o){
 
   function mede(w,h,d){
     var cab,pe; W=w; H=h; dpr=d||Math.min(window.devicePixelRatio||1,2); cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
-    cab=Math.max(34,Math.min(58,H*.075)); pe=H<600?8:Math.min(26,H*.03);
+    cab=Math.max(34,Math.min(58,H*.075)); pe=(H<600?8:Math.min(26,H*.03))+(o.pe||0); cabY=(o.topo||0)+cab/2+4; cab+=o.topo||0;   // topo e pe: margem do vídeo
     S=Math.floor(Math.min((W-20)/N,(H-cab-pe-Math.max(112,H*.24)-20)/N)); bx=(W-S*N)/2; by=H-pe-S*N;
-    cartao={x:Math.max(12,(W-Math.min(W-24,S*N*1.16))/2),y:cab+4,h:by-cab-4-20}; cartao.w=W-cartao.x*2; cartao.cab=cab;
+    cartao={x:Math.max(12,(W-Math.min(W-24,S*N*1.16))/2),y:cab+4,h:by-cab-4-20}; cartao.w=W-cartao.x*2;
     glifos={}; compoe(); pintaFundo(); pintaFolha(); cabF=Math.min(24,W/16); g.font=fonte(cabF); while(g.measureText(o.cab).width>W-64&&cabF>12) g.font=fonte(--cabF); if(fim) armaFinal();
   }
   function fonte(f){ return '400 '+f+'px "Lilita One","Baloo 2","Trebuchet MS",sans-serif'; }
@@ -209,7 +209,7 @@ function Jogo(cv,o){
     if(o.oca==='ano'){ for(i=0;i<40;i++){ g.globalAlpha=.25+.6*Math.abs(Math.sin(tempo*1.3+i*2.1)); g.fillStyle=i%4?'#fff':'#ffd95e'; g.fillRect((i*83+17)%W,(i*149+9)%H,i%3+1,i%3+1); } g.globalAlpha=1; }
     // cabeçalho e cartão
     g.textAlign='center'; g.textBaseline='middle'; g.font=fonte(cabF);
-    g.lineWidth=5; g.lineJoin='round'; g.strokeStyle='rgba(30,4,56,.55)'; g.strokeText(o.cab,W/2,cartao.cab/2+4); g.fillStyle='#fff'; g.fillText(o.cab,W/2,cartao.cab/2+4);
+    g.lineWidth=5; g.lineJoin='round'; g.strokeStyle='rgba(30,4,56,.55)'; g.strokeText(o.cab,W/2,cabY); g.fillStyle='#fff'; g.fillText(o.cab,W/2,cabY);
     e=fim?1+.025*Math.sin(Math.min(tempo-fim,mus.total)*4):1; g.save(); if(fim&&!REDUZ){ g.translate(W/2,cartao.y+cartao.h/2); g.scale(e,e); g.translate(-W/2,-cartao.y-cartao.h/2); }
     g.drawImage(folha,0,0,folha.width,folha.height,0,0,W,folha.height/dpr);
     letras.forEach(function(l,i){ var f=cartao.f,q,z; if(!l.on){ z=tampa(l); g.drawImage(z,l.x-z.width/dpr/2,l.y-f*.43,z.width/dpr,z.height/dpr); return; }
@@ -257,7 +257,7 @@ function escreve(oca,de,para,msg){ var i=D.ocas[oca].m.indexOf(msg),c=msg===T.re
 function frase(base,de,para){ return T[base+(de&&para?'N':de?'De':para?'Para':'0')].replace('{de}',de).replace('{para}',para); }
 
 /* ---------- contagem anônima: só soma quantas vezes cada passo aconteceu ---------- */
-var CONTA={abriu:'open',comecou:'lv1_start',leu:'lv1_win',pulou:'lv1_lose',criou:'lv2_start',mandou:'lv2_win',respondeu:'lv3_start',loja:'lv3_win'};
+var CONTA={abriu:'open',comecou:'lv1_start',leu:'lv1_win',pulou:'lv1_lose',criou:'lv2_start',mandou:'lv2_win',respondeu:'lv3_start',loja:'lv3_win',filmou:'lv4_start',postou:'lv4_win'};
 function conta(q){ try{ var e={}; e[CONTA[q]]=1; if(D.conta&&/github\.io$/.test(location.hostname)) fetch(D.conta.u+'/rest/v1/rpc/count_events',{method:'POST',keepalive:true,headers:{apikey:D.conta.k,'Content-Type':'application/json'},body:JSON.stringify({p_version:D.conta.v,p_events:e})}).catch(function(){}); }catch(x){} }
 
 /* ---------- página ---------- */
@@ -289,12 +289,33 @@ function abreRecado(r,previa,repete){
   var pronto=carrega().then(function(){ j=Jogo(cv,opt); mede(); window.onresize=mede; para=roda(j); aoVivo=j; });
   function comeca(){ cena.className='jogando'; opt.som=ligaSom(); opt.parado=false; pronto.then(function(){ j.acorda(); }); }
   $('#abrir').onclick=comeca; $('#ler').onclick=function(){ if(j){ soma('pulou'); j.revela(); } };
-  $('#denovo').onclick=function(){ para&&para(); abreRecado(r,previa,true); $('#abrir').click(); };
+  $('#guarda').onclick=function(){ fazVideo(r); }; $('#denovo').onclick=function(){ para&&para(); abreRecado(r,previa,true); $('#abrir').click(); };
   $('#sai').onclick=function(){ para&&para(); aoVivo=null; fechaCena(); };
   $('#responder').onclick=function(){ para&&para(); aoVivo=null; if(!previa){ conta('respondeu'); $('#de').value=r.para||memoria.de||''; $('#para').value=r.de||''; poeFrase(r.de?T.resposta:D.ocas[D.oca].m[0]); history.pushState(null,'',D.ocas[D.oca].p); } fechaCena(); $('#oficina').scrollIntoView(); if(previa) $('#zap').click(); };
 }
 function novaTela(v){ var n=v.cloneNode(false); v.parentNode.replaceChild(n,v); return n; }
 function fechaCena(){ window.onresize=null; if(ac) ac.suspend(); raiz.className=''; criar(); }
+
+/* vídeo: feito no próprio aparelho, só quando pedem (video.js) */
+var MACA=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1), CEL=MACA||/Android/i.test(navigator.userAgent), filmeVez=0;
+async function podeVideo(){   // pergunta ao aparelho antes de mostrar o botão: ninguém toca num botão que não funciona
+  try{ if(!window.HTMLDialogElement||(CEL&&!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.mp4',{type:'video/mp4'})]})))) return false;
+    if(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream&&MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E01F,mp4a.40.2')) return true;
+    return !!(window.VideoEncoder&&window.AudioEncoder)&&(await AudioEncoder.isConfigSupported({codec:'mp4a.40.2',sampleRate:44100,numberOfChannels:2,bitrate:128000})).supported&&(await VideoEncoder.isConfigSupported({codec:'avc1.42001f',width:720,height:1280,bitrate:2800000,framerate:30})).supported; }catch(e){ return false; }
+}
+function fazVideo(r){
+  var vez=++filmeVez, c=$('#cine'), v=c.querySelector('video'), barra=c.querySelector('i'), url='', contou=false;
+  function mostra(pronto){ $('#cineT').textContent=pronto?T.videoPronto:T.videoFaz; barra.parentNode.hidden=pronto; v.hidden=!pronto; $('#posta').hidden=!pronto||!CEL; $('#baixa').hidden=!pronto||CEL; }
+  function postou(){ if(!contou){ contou=true; conta('postou'); } }
+  mostra(false); barra.style.width='2%'; c.showModal(); conta('filmou'); ligaSom(); if(ac) ac.suspend(); demoPara&&demoPara(); demoVez++;
+  c.onclose=function(){ filmeVez++; v.pause(); v.removeAttribute('src'); v.load(); if(url) URL.revokeObjectURL(url); if(raiz.className!=='lendo') demo(); };
+  $('#fecha').onclick=function(){ c.close(); };
+  (window.RecadoVideo?Promise.resolve():new Promise(function(ok,no){ var s=document.createElement('script'); s.src=A+'video.js?'+D.marca; s.onload=ok; s.onerror=no; document.head.appendChild(s); })).then(function(){
+    return RecadoVideo(r,D.oca,{chegou:frase('chegou',r.de,r.para),cab:frase('cab',r.de,r.para),faca:T.faca,url:T.url,ac:ac},function(x){ if(vez!==filmeVez) throw new Error('parou'); barra.style.width=Math.max(2,Math.round(x*100))+'%'; });
+  }).then(function(b){ if(vez!==filmeVez) return; var f=new File([b],'sweetry-recado.mp4',{type:'video/mp4'}); url=URL.createObjectURL(f); v.src=url; $('#baixa').href=url; mostra(true); var p=v.play(); p&&p.catch(function(){ v.muted=true; p=v.play(); p&&p.catch(function(){}); });
+    $('#baixa').onclick=postou; $('#posta').onclick=function(){ v.pause(); navigator.share({files:[f],text:T.convite+' '+location.origin+D.ocas[D.oca].p}).then(postou,function(){}); };
+  }).catch(function(e){ if(vez===filmeVez){ c.close(); aviso(T.videoErro,4200); } });
+}
 
 /* criar */
 var demoPara=null, demoVez=0, pronto=false, mandou=false;
@@ -319,15 +340,16 @@ function criar(){
     var adia; ['#txt','#de','#para'].forEach(function(s){ $(s).addEventListener('input',function(){ conta90(); clearTimeout(adia); adia=setTimeout(demo,900); }); });
     $('#zap').onclick=function(){ var p=pega(); if(!p) return; conta('mandou'); mandou=true; var a=document.createElement('a'); a.href='https://wa.me/?text='+encodeURIComponent(T[p.para?'zapN':'zap0'].replace('{para}',p.para)+' '+escreve(D.oca,p.de,p.para,p.msg)); a.target='_blank'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove(); };
     $('#copia').onclick=function(){ var p=pega(); if(!p) return; var u=escreve(D.oca,p.de,p.para,p.msg); conta('mandou'); if(navigator.share&&/Android|iPhone|iPad/i.test(navigator.userAgent)) navigator.share({text:T[p.para?'zapN':'zap0'].replace('{para}',p.para)+' '+u}).catch(function(){}); else (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){ aviso(T.copiado); },function(){ window.prompt(T.copia,u); }); };
+    $('#video').onclick=function(){ var p=pega(); if(p) fazVideo(p); };
     $('#ver').onclick=function(){ var p=pega(); if(p){ demoPara&&demoPara(); demoVez++; abreRecado(p,true); $('#abrir').click(); } };
     conta('criou'); }
   demo();
 }
-var MACA=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 document.querySelectorAll('.loja').forEach(function(a){ if(MACA){ a.href='/play.html?src=recado'; var x=a.querySelector('span'); if(x) x.textContent=T.nav; else a.textContent=T.loja; } a.addEventListener('click',function(){ conta('loja'); }); });
 document.addEventListener('visibilitychange',function(){ if(ac&&raiz.className==='lendo') document.hidden?ac.suspend():ac.resume(); if(mandou&&!document.hidden&&raiz.className===''){ mandou=false; aviso(T.mais,5200); } });
 window.addEventListener('hashchange',function(){ location.reload(); });
 window.addEventListener('popstate',function(){ if(location.hash.length>2) location.reload(); });
 Recado.vivo=function(){ return aoVivo; };
+podeVideo().then(function(sim){ if(sim) $('#video').hidden=$('#guarda').hidden=false; });
 var r=lePagina(location.hash); if(r) abreRecado(r,false); else{ raiz.className=''; criar(); }
 })();
