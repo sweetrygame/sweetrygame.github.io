@@ -73,14 +73,14 @@
   <p>Esta Política de Privacidade explica como <strong>DGX Solutions Corp</strong>, pessoa jurídica constituída na Flórida, Estados Unidos, sediada em <strong>Clermont, Flórida, EUA</strong> ("nós", controladora dos dados), trata dados ao utilizar o jogo <strong>Sweetry</strong> (Android e versão Web/PWA).</p>
 
   <div class="box">
-    <strong>Resumo transparente:</strong> você pode jogar <strong>Sweetry offline sem criar conta</strong> (progresso salvo apenas no aparelho). Caso escolha ativar o <strong>Cloud Save / Ranking Global</strong>, assistir a anúncios opcionais ou fazer compras na loja, os serviços abaixo são utilizados estritamente para essas funções. O app também soma, sem identificar ninguém, quantas vezes cada etapa do jogo acontece (item 2).
+    <strong>Resumo transparente:</strong> você pode jogar <strong>Sweetry offline sem criar conta</strong> (progresso salvo apenas no aparelho). Caso escolha ativar o <strong>Cloud Save / Ranking Global</strong>, assistir a anúncios opcionais ou fazer compras na loja, os serviços abaixo são utilizados estritamente para essas funções. O app também soma, sem identificar ninguém, quantas vezes cada etapa do jogo acontece (item 2) e, a partir da versão 1.0.14, envia ao Google estatísticas de algumas etapas, que você pode desligar (item 3).
   </div>
 
   <h2>1. Dados salvos localmente no aparelho</h2>
   <p>Para preservar seu progresso offline, o jogo armazena localmente no dispositivo (<code>localStorage</code> e <code>@capacitor/preferences</code>):</p>
   <ul>
     <li>Fase atual, estrelas, pontuação no Modo Sem-Fim, moedas, gemas, boosters, figurinhas, conquistas e missões;</li>
-    <li>Preferências de idioma, áudio (música/efeitos) e vibração;</li>
+    <li>Preferências de idioma, áudio (música/efeitos), vibração e estatísticas ao Google;</li>
     <li>Nome de exibição local (apelido) e avatar escolhido.</li>
     <li>Lembretes locais opcionais (ex.: "vidas cheias", "baú pronto"): são agendados e exibidos pelo próprio aparelho, sem envio a servidores, e podem ser desativados nas configurações de notificação do Android.</li>
   </ul>
@@ -97,7 +97,7 @@
   <p><strong>Contagem anônima de uso (não depende de conta).</strong> Para saber em que ponto o jogo fica difícil ou confuso, o app Android soma quantas vezes estas etapas acontecem: abrir o jogo; ver e aceitar os Termos; voltar no dia seguinte e depois de 7 dias; começar, vencer ou perder as fases 1 a 15; jogar um modo especial; ver, tocar e assistir a um vídeo premiado; abrir a loja; tocar em comprar, cancelar ou concluir uma compra. No Supabase fica apenas o total por dia, versão do jogo e etapa. Não enviamos nem guardamos com esses totais nome, conta, apelido, identificador do aparelho ou de publicidade, idade ou localização, e não há como ligar um número a uma pessoa. Como em qualquer acesso à internet, o servidor recebe o endereço IP para responder à conexão; ele não é gravado junto dos totais. Antes de você aceitar os Termos, contamos só que o jogo foi aberto e que a tela dos Termos apareceu, sem gravar nada no aparelho para isso.</p>
   <p><strong>Recado que se joga (página do site).</strong> O texto do recado e os nomes de quem manda e de quem recebe ficam só dentro do link, depois do sinal <code>#</code>, parte que o navegador não envia a nenhum servidor. Nós não recebemos, não guardamos e não lemos o recado. Quem manda pelo WhatsApp ou por outro aplicativo segue as regras desse aplicativo. Para não digitar de novo, o navegador lembra o seu nome só no seu aparelho; limpar os dados do site apaga. O vídeo do recado é feito no seu próprio aparelho e só sai dele quando você posta ou manda. Somamos apenas quantas vezes recados foram abertos, jogados, criados, mandados e respondidos, quantos vídeos foram feitos e mandados, e quantas vezes o botão do jogo foi tocado, por dia e por língua, com as mesmas regras do parágrafo acima.</p>
 
-  <h2>3. Anúncios e Consentimento (Google AdMob &amp; UMP)</h2>
+  <h2>3. Anúncios, Estatísticas e Consentimento (Google AdMob, Analytics e UMP)</h2>
   <p>O jogo pode oferecer <strong>anúncios premiados opcionais</strong> (ex.: ganhar movimentos extras, recarga de vida ou dobrar recompensas) fornecidos pelo <strong>Google AdMob</strong>.</p>
   <ul>
     <li>O AdMob pode coletar identificadores de publicidade do dispositivo (como o Advertising ID do Android), endereço IP aproximado, diagnósticos de falha e interações com anúncios para exibição, medição de frequência e prevenção de fraude;</li>
@@ -105,6 +105,20 @@
     <li>No Brasil, anúncios personalizados se baseiam no seu consentimento, que você pode retirar a qualquer momento desativando a personalização nas configurações do Android (Google → Anúncios → excluir o ID de publicidade);</li>
     <li>Os anúncios são limitados à classificação de conteúdo <strong>PG</strong> (orientação dos pais).</li>
   </ul>
+  <p><strong>Estatísticas ao Google (app Android, a partir da versão 1.0.14).</strong> Para saber quem avança no jogo e se os nossos anúncios no Google trazem pessoas que gostam dele, o app usa o <strong>Google Analytics para Firebase</strong>, ligado ao Google Ads e à Google Play. Ele recebe:</p>
+  <ul>
+    <li><strong>Etapas do jogo:</strong> venceu a fase 1, 3 ou 5; voltou no dia seguinte; assistiu a um vídeo premiado até o fim; concluiu uma compra ou teve uma reembolsada (produto, valor e moeda);</li>
+    <li><strong>Dados técnicos que o Google Analytics recolhe sozinho:</strong> primeira abertura, sessões, tempo de uso, atualização e remoção do app; anúncios pedidos, exibidos, tocados e com prêmio entregue dentro do app; um identificador criado só para este app; modelo do aparelho, versão do Android, idioma, versão do jogo, anúncio ou página que trouxe a instalação e localização aproximada (país e cidade, deduzidos do endereço IP);</li>
+    <li><strong>ID de publicidade do Android</strong>, para o Google Ads reconhecer se a instalação veio de um anúncio nosso. Ele é enviado também enquanto você não informa a idade, e deixa de ser enviado se você informar ser menor de 18 anos.</li>
+  </ul>
+  <p>Nunca enviamos ao Google Analytics seu nome, e-mail, conta, apelido ou idade. As regras são estas:</p>
+  <ul>
+    <li><strong>Quando começa:</strong> só depois que você aceita os Termos. Quem já jogava é avisado no jogo antes de começar;</li>
+    <li><strong>Idade:</strong> enquanto você não informa a idade (o jogo só pergunta antes do primeiro vídeo, compra ou conta), as estatísticas servem para medir os nossos anúncios, nunca para anúncios personalizados. Quem informa ser menor de 18 passa a enviar só as estatísticas de uso, sem ID de publicidade e sem uso em anúncios. De quem informa menos de 13 anos, nada mais é enviado e o identificador é apagado do aparelho. De quem informa ser adulto, os dados também podem ser usados pelo Google em anúncios personalizados;</li>
+    <li><strong>Onde fica desligado:</strong> no Espaço Econômico Europeu, no Reino Unido e na Suíça;</li>
+    <li><strong>Como desligar:</strong> em <strong>Configurações → Estatísticas ao Google</strong>, a qualquer momento. O identificador criado para este app é apagado do aparelho na mesma hora.</li>
+  </ul>
+  <p>O Google explica o que faz com esses dados em <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">Como o Google usa informações de sites ou apps que usam nossos serviços</a>.</p>
 
   <h2>4. Compras no Aplicativo (Google Play Billing)</h2>
   <p>Pacotes opcionais de gemas e o Passe Premium (Passe de Temporada) são processados exclusivamente pela <strong>Google Play Store</strong> (<code>Google Play Billing</code>).</p>
@@ -117,12 +131,12 @@
 
   <h2>5. Privacidade de Crianças</h2>
   <p><strong>Sweetry</strong> é destinado ao público geral (classificação sugerida 13+ / público geral) e <strong>não se destina a menores de 13 anos</strong> nem coleta intencionalmente dados pessoais de crianças. Se você for pai/responsável e acreditar que uma criança forneceu dados pessoais, entre em contato pelo e-mail <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> para remoção imediata.</p>
-  <p><strong>Idade e anúncios:</strong> antes do primeiro vídeo com prêmio, da primeira compra ou de criar uma conta, o jogo pergunta apenas o seu <strong>ano de nascimento</strong> (nas versões anteriores, na primeira abertura). Não guardamos o ano: guardamos só uma marca, no aparelho, dizendo se você tem menos de 13 anos, é menor de 18 ou é adulto. Enquanto você não responde, o jogo trata os anúncios como se você fosse menor de 18. Quem é menor de 18 (ou tem dúvida sobre a idade) vê <strong>somente anúncios não personalizados</strong>, em qualquer país, e o jogo avisa o Google AdMob que o usuário está abaixo da idade de consentimento. Quem informa menos de 13 anos não vê vídeos, não compra e não cria conta (nas versões anteriores, não consegue jogar). A informação é fornecida por você e não é verificada; por isso, se você é responsável por um menor, acompanhe o uso do jogo.</p>
+  <p><strong>Idade e anúncios:</strong> antes do primeiro vídeo com prêmio, da primeira compra ou de criar uma conta, o jogo pergunta apenas o seu <strong>ano de nascimento</strong> (nas versões anteriores, na primeira abertura). Não guardamos o ano: guardamos só uma marca, no aparelho, dizendo se você tem menos de 13 anos, é menor de 18 ou é adulto. Enquanto você não responde, o jogo trata os anúncios como se você fosse menor de 18. Quem é menor de 18 (ou tem dúvida sobre a idade) vê <strong>somente anúncios não personalizados</strong>, em qualquer país, e o jogo avisa o Google AdMob que o usuário está abaixo da idade de consentimento. Quem informa menos de 13 anos não vê vídeos, não compra e não cria conta (nas versões anteriores, não consegue jogar). A informação é fornecida por você e não é verificada; por isso, se você é responsável por um menor, acompanhe o uso do jogo. As estatísticas ao Google também mudam com essa resposta e têm regra própria enquanto você não responde (item 3).</p>
 
   <h2>6. Exclusão de conta e dados</h2>
   <p>Você tem o direito de acessar, corrigir ou excluir seus dados pessoais a qualquer momento:</p>
   <ul>
-    <li><strong>Exclusão imediata no app:</strong> abra <strong>Perfil → Excluir minha conta</strong> ou <strong>Configurações → Excluir conta / dados</strong>. Isso apaga sua conta de autenticação, perfil, salvamento na nuvem, placar no ranking global e dados locais neste aparelho;</li>
+    <li><strong>Exclusão imediata no app:</strong> abra <strong>Perfil → Excluir minha conta</strong> ou <strong>Configurações → Excluir conta / dados</strong>. Isso apaga sua conta de autenticação, perfil, salvamento na nuvem, placar no ranking global e dados locais neste aparelho, inclusive o identificador das estatísticas ao Google;</li>
     <li><strong>Exclusão pela Web / E-mail:</strong> siga as instruções na página oficial <a href="delete-account.html">Excluir Conta e Dados</a> ou envie e-mail para <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> (prazo de resposta: até 30 dias);</li>
     <li>Registros de compras (<code>iap_receipts</code>) são <strong>pseudonimizados</strong> na exclusão da conta (desvinculados do usuário, <code>user_id = NULL</code>; o número do pedido continua existindo na Google Play) e mantidos apenas para obrigações fiscais e antifraude pelo prazo de <strong>7 anos (padrão fiscal IRS/EUA)</strong>, sendo depois excluídos.</li>
   </ul>
@@ -131,7 +145,7 @@
   <ul>
     <li><strong>Execução de contrato</strong> (fornecer o jogo que você pediu): conta, salvamento na nuvem, ranking, entrega e restauração de compras;</li>
     <li><strong>Consentimento</strong>: anúncios personalizados e notificações; pode ser retirado a qualquer momento;</li>
-    <li><strong>Legítimo interesse</strong>: segurança, prevenção de fraude e de trapaça no ranking, diagnóstico de falhas e contagem anônima de uso (item 2);</li>
+    <li><strong>Legítimo interesse</strong>: segurança, prevenção de fraude e de trapaça no ranking, diagnóstico de falhas, contagem anônima de uso (item 2), estatísticas de uso e medição dos nossos anúncios com o Google Analytics (item 3);</li>
     <li><strong>Cumprimento de obrigação legal</strong>: guarda dos registros de compra.</li>
   </ul>
 
@@ -143,12 +157,13 @@
     <li>Conta, perfil, salvamento na nuvem e ranking: enquanto a conta existir; são apagados quando você a exclui;</li>
     <li>Registros de compra: pelo prazo indicado no item 6;</li>
     <li>Contagem anônima de uso: os totais não se referem a ninguém e ficam guardados enquanto servirem para melhorar o jogo;</li>
+    <li>Estatísticas ao Google: no Google Analytics, os dados ligados ao identificador do app ficam por 2 meses (o Google apaga os vencidos uma vez por mês); depois restam só relatórios com totais. O que chega ao Google Ads segue os prazos do Google;</li>
     <li>Dados locais: ficam no aparelho até você apagar os dados do app ou desinstalá-lo.</li>
   </ul>
 
   <h2>10. Seus direitos</h2>
   <p>Pela LGPD (art. 18) você pode pedir: confirmação de que tratamos seus dados e acesso a eles; correção; anonimização, bloqueio ou eliminação de dados desnecessários; portabilidade; eliminação dos dados tratados com base no consentimento; informação sobre com quem compartilhamos; e revogação do consentimento. Se você estiver no Espaço Econômico Europeu ou no Reino Unido, a GDPR também lhe garante os direitos de limitar o tratamento e de não ficar sujeito a decisões só automatizadas (o Sweetry não toma decisões desse tipo).</p>
-  <p><strong>Direito de oposição:</strong> você pode se opor ao tratamento feito com base em legítimo interesse (item 7). Nesse caso, paramos o tratamento, salvo se houver motivo legítimo que prevaleça, como prevenir fraude ou nos defender em um processo.</p>
+  <p><strong>Direito de oposição:</strong> você pode se opor ao tratamento feito com base em legítimo interesse (item 7). Nesse caso, paramos o tratamento, salvo se houver motivo legítimo que prevaleça, como prevenir fraude ou nos defender em um processo. As estatísticas ao Google você mesmo desliga em Configurações (item 3).</p>
   <p><strong>Não vendemos</strong> seus dados pessoais. Para exercer qualquer direito, escreva para o canal do item 13; respondemos em até 15 dias (LGPD) ou 30 dias (GDPR) e podemos pedir que você confirme sua identidade antes. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (<a href="https://www.gov.br/anpd" target="_blank" rel="noopener">ANPD</a>) ou à autoridade de proteção de dados do seu país.</p>
 
   <h2>11. Segurança</h2>
@@ -159,7 +174,7 @@
 
   <h2>13. Controlador, canal do encarregado e terceiros</h2>
   <ul>
-    <li>Google Play &amp; AdMob: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a></li>
+    <li>Google Play, AdMob, Analytics e Google Ads: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a></li>
     <li>Supabase: <a href="https://supabase.com/privacy" target="_blank" rel="noopener">supabase.com/privacy</a></li>
     <li>Termos de Uso do Sweetry: <a href="terms.html">terms.html</a></li>
     <li>Controlador: <strong>DGX Solutions Corp</strong> — Clermont, Flórida, EUA</li>
@@ -174,14 +189,14 @@
   <p>This Privacy Policy describes how <strong>DGX Solutions Corp</strong>, a corporation organized in Florida, USA, and based in <strong>Clermont, FL, USA</strong> ("we", "us", the data controller), handles information when you use the game <strong>Sweetry</strong> on Android or Web/PWA.</p>
 
   <div class="box">
-    <strong>Summary:</strong> You can play <strong>Sweetry offline with no account</strong> (progress stored strictly on your device). If you opt in to Cloud Save / Global Leaderboards, rewarded video ads, or in-app purchases, the services below are used strictly to power those features. The app also adds up, without identifying anyone, how many times each step of the game happens (section 2).
+    <strong>Summary:</strong> You can play <strong>Sweetry offline with no account</strong> (progress stored strictly on your device). If you opt in to Cloud Save / Global Leaderboards, rewarded video ads, or in-app purchases, the services below are used strictly to power those features. The app also adds up, without identifying anyone, how many times each step of the game happens (section 2) and, from version 1.0.14 on, sends Google statistics about a few steps, which you can turn off (section 3).
   </div>
 
   <h2>1. Data stored on your device</h2>
   <p>To keep your progress offline, the game stores the following on your device (<code>localStorage</code> and <code>@capacitor/preferences</code>):</p>
   <ul>
     <li>Current level, stars, Endless Mode score, coins, gems, boosters, stickers, achievements and missions;</li>
-    <li>Language, audio (music/effects) and vibration preferences;</li>
+    <li>Language, audio (music/effects), vibration and statistics-to-Google preferences;</li>
     <li>Local nickname and chosen avatar;</li>
     <li>Optional local reminders (e.g. "lives full", "chest ready"): scheduled and shown by your device itself, never sent to servers, and you can turn them off in Android notification settings.</li>
   </ul>
@@ -198,7 +213,7 @@
   <p><strong>Anonymous usage totals (no account involved).</strong> To learn where the game gets too hard or confusing, the Android app adds up how many times these steps happen: opening the game; seeing and accepting the Terms; coming back the next day and after 7 days; starting, winning or losing levels 1 to 15; playing a special mode; seeing, tapping and watching a rewarded video; opening the shop; tapping buy, cancelling or completing a purchase. Supabase keeps only the total per day, game version and step. We do not send or store with those totals any name, account, nickname, device or advertising identifier, age or location, and a number cannot be linked to a person. As with any internet access, the server receives the IP address in order to answer the connection; it is not stored with the totals. Before you accept the Terms, we only count that the game was opened and that the Terms screen appeared, and we store nothing on your device for that.</p>
   <p><strong>The playable note (website page).</strong> The text of the note and the names of the sender and the receiver live only inside the link, after the <code>#</code> sign, a part the browser never sends to any server. We do not receive, store or read the note. If you send it through WhatsApp or another app, that app's rules apply. So you do not have to type it again, the browser remembers your name on your device only; clearing the site data erases it. The video of a note is made on your own device and only leaves it when you post or send it. We only add up how many times notes were opened, played, created, sent and answered, how many videos were made and sent, and how many times the game button was tapped, per day and language, under the same rules as the paragraph above.</p>
 
-  <h2>3. Ads and consent (Google AdMob and UMP)</h2>
+  <h2>3. Ads, statistics and consent (Google AdMob, Analytics and UMP)</h2>
   <p>The game may offer <strong>optional rewarded ads</strong> (e.g. extra moves, a life refill or doubled rewards) provided by <strong>Google AdMob</strong>.</p>
   <ul>
     <li>AdMob may collect device advertising identifiers (such as the Android Advertising ID), approximate IP address, crash diagnostics and ad interactions, to show ads, measure frequency and prevent fraud;</li>
@@ -206,6 +221,20 @@
     <li>In Brazil, personalized ads rely on your consent, which you can withdraw at any time by turning off ad personalization in Android settings (Google → Ads → delete advertising ID);</li>
     <li>Ads are limited to the <strong>PG</strong> (parental guidance) content rating.</li>
   </ul>
+  <p><strong>Statistics to Google (Android app, from version 1.0.14 on).</strong> To learn who moves forward in the game and whether our ads on Google bring people who enjoy it, the app uses <strong>Google Analytics for Firebase</strong>, linked to Google Ads and Google Play. It receives:</p>
+  <ul>
+    <li><strong>Game steps:</strong> won level 1, 3 or 5; came back the next day; watched a rewarded video to the end; completed a purchase or had one refunded (product, amount and currency);</li>
+    <li><strong>Technical data Google Analytics collects by itself:</strong> first open, sessions, time of use, app update and removal; ads requested, shown, tapped and rewarded inside the app; an identifier created only for this app; device model, Android version, language, game version, the ad or page that brought the install and approximate location (country and city, derived from the IP address);</li>
+    <li><strong>Android Advertising ID</strong>, so that Google Ads can tell whether the install came from one of our ads. It is also sent until you enter your age, and it stops being sent if you say you are under 18.</li>
+  </ul>
+  <p>We never send Google Analytics your name, email, account, nickname or age. These are the rules:</p>
+  <ul>
+    <li><strong>When it starts:</strong> only after you accept the Terms. People who already played are told in the game before it starts;</li>
+    <li><strong>Age:</strong> until you enter your age (the game asks only before your first video, purchase or account), statistics are used to measure our ads, never for personalized ads. Anyone who enters an age under 18 then sends usage statistics only, with no Advertising ID and no use in ads. For anyone who enters an age under 13, nothing more is sent and the identifier is erased from the device. For anyone who says they are an adult, Google may also use the data in personalized ads;</li>
+    <li><strong>Where it stays off:</strong> in the European Economic Area, the UK and Switzerland;</li>
+    <li><strong>How to turn it off:</strong> in <strong>Settings → Statistics to Google</strong>, at any time. The identifier created for this app is erased from the device right away.</li>
+  </ul>
+  <p>Google explains what it does with this data in <a href="https://policies.google.com/technologies/partner-sites?hl=en" target="_blank" rel="noopener">How Google uses information from sites or apps that use our services</a>.</p>
 
   <h2>4. In-app purchases (Google Play Billing)</h2>
   <p>Optional gem packs and the Premium Pass (Season Pass) are processed only by the <strong>Google Play Store</strong> (<code>Google Play Billing</code>).</p>
@@ -218,12 +247,12 @@
 
   <h2>5. Children's privacy</h2>
   <p><strong>Sweetry</strong> is meant for a general audience aged 13 and over and <strong>is not directed at children under 13</strong>. We do not knowingly collect personal data from children. If you are a parent or guardian and believe a child has given us personal data, email <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> and we will delete it promptly.</p>
-  <p><strong>Age and ads:</strong> before your first reward video, your first purchase or creating an account, the game asks only for your <strong>year of birth</strong> (on first launch in earlier versions). We do not store the year: we store only a flag on your device saying whether you are under 13, under 18 or an adult. Until you answer, the game treats ads as if you were under 18. Anyone under 18 (or in doubt about their age) sees <strong>only non-personalized ads</strong>, in every country, and the game tells Google AdMob that the user is below the age of consent. Anyone who enters an age under 13 cannot watch videos, buy or create an account (in earlier versions, cannot play). The information is given by you and is not verified, so if you are responsible for a minor, please supervise how the game is used.</p>
+  <p><strong>Age and ads:</strong> before your first reward video, your first purchase or creating an account, the game asks only for your <strong>year of birth</strong> (on first launch in earlier versions). We do not store the year: we store only a flag on your device saying whether you are under 13, under 18 or an adult. Until you answer, the game treats ads as if you were under 18. Anyone under 18 (or in doubt about their age) sees <strong>only non-personalized ads</strong>, in every country, and the game tells Google AdMob that the user is below the age of consent. Anyone who enters an age under 13 cannot watch videos, buy or create an account (in earlier versions, cannot play). The information is given by you and is not verified, so if you are responsible for a minor, please supervise how the game is used. Statistics to Google also change with that answer and have their own rule until you answer (section 3).</p>
 
   <h2>6. Account and data deletion</h2>
   <p>You can access, correct or delete your personal data at any time:</p>
   <ul>
-    <li><strong>Instant in-app deletion:</strong> open <strong>Profile → Delete my account</strong> or <strong>Settings → Delete account / data</strong>. This deletes your sign-in account, profile, cloud save, leaderboard scores and the local data on this device;</li>
+    <li><strong>Instant in-app deletion:</strong> open <strong>Profile → Delete my account</strong> or <strong>Settings → Delete account / data</strong>. This deletes your sign-in account, profile, cloud save, leaderboard scores and the local data on this device, including the identifier used for statistics to Google;</li>
     <li><strong>Web / email deletion:</strong> follow the instructions on the <a href="delete-account.html">Account Deletion</a> page or email <a href="mailto:sweetrygame@gmail.com">sweetrygame@gmail.com</a> (answered within 30 days);</li>
     <li>Purchase records (<code>iap_receipts</code>) are <strong>pseudonymized</strong> when the account is deleted (unlinked from you, <code>user_id = NULL</code>; the order number still exists at Google Play) and kept only for tax and anti-fraud duties for <strong>7 years (US/IRS tax standard)</strong>, then deleted.</li>
   </ul>
@@ -232,7 +261,7 @@
   <ul>
     <li><strong>Contract</strong> (providing the game you asked for): account, cloud save, leaderboard, delivery and restoration of purchases;</li>
     <li><strong>Consent</strong>: personalized ads and notifications; you can withdraw it at any time;</li>
-    <li><strong>Legitimate interest</strong>: security, fraud and leaderboard-cheating prevention, crash diagnostics and anonymous usage totals (section 2);</li>
+    <li><strong>Legitimate interest</strong>: security, fraud and leaderboard-cheating prevention, crash diagnostics, anonymous usage totals (section 2), usage statistics and measurement of our ads with Google Analytics (section 3);</li>
     <li><strong>Legal obligation</strong>: keeping purchase records.</li>
   </ul>
 
@@ -244,12 +273,13 @@
     <li>Account, profile, cloud save and leaderboard: while the account exists; deleted when you delete it;</li>
     <li>Purchase records: for the period stated in section 6;</li>
     <li>Anonymous usage totals: they do not refer to anyone and are kept while they help us improve the game;</li>
+    <li>Statistics to Google: in Google Analytics, data linked to the app identifier is kept for 2 months (Google deletes expired data once a month); after that only reports with totals remain. What reaches Google Ads follows Google's own periods;</li>
     <li>Local data: stays on your device until you clear the app's data or uninstall it.</li>
   </ul>
 
   <h2>10. Your rights</h2>
   <p>Depending on where you live (for example under the GDPR, the LGPD or US state privacy laws), you may ask us to: confirm whether we process your data and give you access to it; correct it; delete it; restrict its processing; give you a portable copy; tell you who we share it with; and withdraw your consent. Sweetry makes no decisions about you based solely on automated processing.</p>
-  <p><strong>Right to object:</strong> you can object to processing based on legitimate interest (section 7). We will then stop, unless there is an overriding legitimate reason, such as preventing fraud or defending a legal claim.</p>
+  <p><strong>Right to object:</strong> you can object to processing based on legitimate interest (section 7). We will then stop, unless there is an overriding legitimate reason, such as preventing fraud or defending a legal claim. You can turn off statistics to Google yourself in Settings (section 3).</p>
   <p>We <strong>do not sell</strong> your personal data. To exercise any right, write to the contact in section 13; we answer within 30 days and may ask you to confirm your identity first. You may also complain to your local data protection authority (in Brazil, the <a href="https://www.gov.br/anpd" target="_blank" rel="noopener">ANPD</a>).</p>
 
   <h2>11. Security</h2>
@@ -260,7 +290,7 @@
 
   <h2>13. Controller, contact and third parties</h2>
   <ul>
-    <li>Google Play &amp; AdMob: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a></li>
+    <li>Google Play, AdMob, Analytics and Google Ads: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a></li>
     <li>Supabase: <a href="https://supabase.com/privacy" target="_blank" rel="noopener">supabase.com/privacy</a></li>
     <li>Sweetry Terms of Use: <a href="terms.html">terms.html</a></li>
     <li>Controller: <strong>DGX Solutions Corp</strong> — Clermont, FL, USA</li>
