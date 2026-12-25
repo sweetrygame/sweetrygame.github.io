@@ -6,36 +6,44 @@
       "created": "2026-12-12T03:26:45Z"
     },
     "11": {
-      "version": "1.0.9-ota15",
-      "files_url": "https://sweetrygame.github.io/ota/1.0.9-ota15.json",
-      "files": 299,
-      "changed_vs_store": 177,
-      "download_bytes": 18857945,
-      "created": "2026-12-24T16:45:16Z"
+      "version": "1.0.9-ota16",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.9-ota16.json",
+      "files": 300,
+      "changed_vs_store": 178,
+      "download_bytes": 18875827,
+      "created": "2026-12-25T06:37:34Z"
     },
     "12": {
-      "version": "1.0.10-ota10",
-      "files_url": "https://sweetrygame.github.io/ota/1.0.10-ota10.json",
-      "files": 299,
-      "changed_vs_store": 138,
-      "download_bytes": 6209642,
-      "created": "2026-12-24T16:45:17Z"
+      "version": "1.0.10-ota11",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.10-ota11.json",
+      "files": 300,
+      "changed_vs_store": 139,
+      "download_bytes": 6227524,
+      "created": "2026-12-25T06:37:34Z"
     },
     "13": {
-      "version": "1.0.11-ota9",
-      "files_url": "https://sweetrygame.github.io/ota/1.0.11-ota9.json",
-      "files": 299,
-      "changed_vs_store": 10,
-      "download_bytes": 1820726,
-      "created": "2026-12-24T16:45:17Z"
+      "version": "1.0.11-ota10",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.11-ota10.json",
+      "files": 300,
+      "changed_vs_store": 11,
+      "download_bytes": 1838609,
+      "created": "2026-12-25T06:37:34Z"
     },
     "14": {
-      "version": "1.0.12-ota3",
-      "files_url": "https://sweetrygame.github.io/ota/1.0.12-ota3.json",
-      "files": 299,
+      "version": "1.0.12-ota4",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.12-ota4.json",
+      "files": 300,
+      "changed_vs_store": 10,
+      "download_bytes": 1775821,
+      "created": "2026-12-25T06:37:34Z"
+    },
+    "16": {
+      "version": "1.0.14-ota1",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.14-ota1.json",
+      "files": 300,
       "changed_vs_store": 9,
-      "download_bytes": 1757939,
-      "created": "2026-12-24T16:45:17Z"
+      "download_bytes": 1644947,
+      "created": "2026-12-25T06:37:34Z"
     }
   }
 }
