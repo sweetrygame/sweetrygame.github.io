@@ -1,0 +1,53 @@
+# Sweetry — Interactive Candy Puzzle Game & Playable Greeting Cards
+
+> Sweetry (`com.sweetry.app`, published by DGX Solutions Corp) is a 60-FPS candy puzzle game for Android and modern browsers featuring 130 handcrafted levels across 8 worlds, 4 special action modes, and instant playable musical greeting cards designed to be shared on WhatsApp.
+
+## Core Pages
+- [Official Homepage (EN)](https://sweetrygame.github.io/): Overview, screenshots, trailer, and Google Play download link.
+- [Instant 3-Mode 60-FPS Browser Demo](https://sweetrygame.github.io/play.html): Play Candy Factory Escape, Lava Rescue, and Neon Jelly King Boss Raid instantly with 1-click seeded duel sharing.
+- [Sweetry Português (PT-BR)](https://sweetrygame.github.io/pt/): Portuguese hub covering 130 relaxing levels, 4 special modes, and Android FAQ.
+- [Sweetry Español (ES)](https://sweetrygame.github.io/es/): Spanish hub covering levels, special modes, and Android FAQ.
+- [Press Kit](https://sweetrygame.github.io/press/): High-resolution artwork, logo, and verified facts for creators and journalists.
+- [Google Play Store (com.sweetry.app)](https://play.google.com/store/apps/details?id=com.sweetry.app): Full 130-level Android edition with Google Cloud Save and Kingdom Race.
+
+## Playable Musical Greeting Cards (WhatsApp / Mobile / Desktop)
+Write a custom message hidden inside a playable candy board. Each match reveals one letter and plays one note of a classic melody. All data stays strictly inside the URL hash (zero server storage).
+
+### Português — Recado que se Joga
+- [Recado que se Joga (Hub PT-BR)](https://sweetrygame.github.io/recado/)
+- [Recado de Natal](https://sweetrygame.github.io/recado/natal/)
+- [Recado de Ano Novo 2027](https://sweetrygame.github.io/recado/ano-novo/)
+- [Recado de Aniversário](https://sweetrygame.github.io/recado/aniversario/)
+- [Recado de Amor](https://sweetrygame.github.io/recado/amor/)
+- [Recado de Amizade](https://sweetrygame.github.io/recado/amizade/)
+- [Recado de Bom Dia](https://sweetrygame.github.io/recado/bom-dia/)
+- [Recado de Obrigado](https://sweetrygame.github.io/recado/obrigado/)
+
+### English — Playable Note
+- [Playable Note (EN Hub)](https://sweetrygame.github.io/note/)
+- [Christmas Playable Note](https://sweetrygame.github.io/note/christmas/)
+- [New Year 2027 Playable Note](https://sweetrygame.github.io/note/new-year/)
+- [Birthday Playable Note](https://sweetrygame.github.io/note/birthday/)
+- [Love Playable Note](https://sweetrygame.github.io/note/love/)
+- [Friendship Playable Note](https://sweetrygame.github.io/note/friendship/)
+- [Good Morning Playable Note](https://sweetrygame.github.io/note/good-morning/)
+- [Thank You Playable Note](https://sweetrygame.github.io/note/thank-you/)
+
+### Español — Mensaje que se Juega
+- [Mensaje que se Juega (ES Hub)](https://sweetrygame.github.io/mensaje/)
+- [Mensaje de Navidad](https://sweetrygame.github.io/mensaje/navidad/)
+- [Mensaje de Año Nuevo 2027](https://sweetrygame.github.io/mensaje/ano-nuevo/)
+- [Mensaje de Cumpleaños](https://sweetrygame.github.io/mensaje/cumpleanos/)
+- [Mensaje de Amor](https://sweetrygame.github.io/mensaje/amor/)
+- [Mensaje de Amistad](https://sweetrygame.github.io/mensaje/amistad/)
+- [Mensaje de Buenos Días](https://sweetrygame.github.io/mensaje/buenos-dias/)
+- [Mensaje de Gracias](https://sweetrygame.github.io/mensaje/gracias/)
+
+## Legal & Contact
+- [Privacy Policy](https://sweetrygame.github.io/privacy.html)
+- [Terms of Use](https://sweetrygame.github.io/terms.html)
+- [Delete Account & Data](https://sweetrygame.github.io/delete-account.html)
+- Contact: sweetrygame@gmail.com
+- YouTube: https://www.youtube.com/@sweetrygame
+- Instagram: https://www.instagram.com/sweetrygame/
+- TikTok: https://www.tiktok.com/@sweetrygame
