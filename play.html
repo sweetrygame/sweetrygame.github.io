@@ -208,10 +208,11 @@ canvas#game {
 .stat-chip .v { font-size: 16px; font-weight: 900; color: #ffe066; }
 .stat-chip .k { font-size: 10px; font-weight: 700; color: #cbb6f5; text-transform: uppercase; }
 .cta-big {
+  display: block; text-decoration: none;
   width: 100%; border: 2.5px solid rgba(255,255,255,0.75);
   background: linear-gradient(180deg, #27f081 0%, #00a34c 100%);
-  color: #fff; font-family: inherit; font-weight: 900; font-size: 16px;
-  letter-spacing: 0.4px;
+  color: #fff; font-family: inherit; font-weight: 900; font-size: 15.5px;
+  letter-spacing: 0.35px;
   padding: 13px 16px; border-radius: 999px; cursor: pointer;
   box-shadow: 0 6px 0 #046832, 0 12px 26px rgba(0,220,105,0.45);
   text-shadow: 0 2px 3px rgba(0,45,18,0.55);
@@ -287,7 +288,7 @@ canvas#game {
           <div class="stat-chip"><div class="v" id="m-score">0</div><div class="k" id="m-score-k">Score</div></div>
           <div class="stat-chip"><div class="v" id="m-time">0.0s</div><div class="k" id="m-time-k">Time</div></div>
         </div>
-        <button type="button" class="cta-big" id="m-cta">CONTINUE IN APP</button>
+        <a class="cta-big" id="m-cta" href="https://play.google.com/store/apps/details?id=com.sweetry.app&amp;referrer=utm_source%3Dweb_play%26utm_medium%3Dpost_game%26utm_campaign%3Dplayable_cta" target="_blank" rel="noopener">UNLOCK 130+ LEVELS ON ANDROID</a>
         <div class="modal-share-row"><button type="button" class="btn-duel" id="m-duel">⚔️ Desafiar Amigo</button><a class="btn-wa" id="m-wa" href="#" target="_blank" rel="noopener">WhatsApp</a></div><div class="share-toast" id="share-toast"></div>
         <button type="button" class="modal-replay" id="m-replay">Play again</button>
       </div>
@@ -318,9 +319,9 @@ var I18N = {
     lavaCall2: "TRAVA QUEBRADA!",
     lavaCall3: "LAVA CONGELADA!",
     lavaWinTitle: "PANDI ESTÁ A SALVO!",
-    lavaWinSub: "Desbloqueie 130 fases, 8 mundos e 4 modos de ação em Sweetry!",
-    lavaCta: "SALVAR PANDI NO APP",
-    lavaBarCta: "BAIXAR E SALVAR PANDI",
+    lavaWinSub: "Desbloqueie 130+ fases no Android, 8 mundos e 4 modos de ação em Sweetry!",
+    lavaCta: "DESBLOQUEIE 130+ FASES NO ANDROID",
+    lavaBarCta: "DESBLOQUEIE 130+ FASES NO ANDROID",
     factoryTitle: "FÁBRICA DE DOCES",
     factorySub: "Combine 4 válvulas para esfriar o Núcleo Doce!",
     factoryHeat: "CALOR",
@@ -334,9 +335,9 @@ var I18N = {
     factoryCall3: "CHAVE LIBERADA!",
     factoryCall4: "NÚCLEO ESTÁVEL!",
     factoryWinTitle: "FÁBRICA CONTROLADA!",
-    factoryWinSub: "Continue nos 4 modos de ação e 130 fases artesanais em 60 FPS!",
-    factoryCta: "CONTINUAR NA FÁBRICA",
-    factoryBarCta: "JOGAR NO APP (60 FPS)",
+    factoryWinSub: "Desbloqueie 130+ fases no Android e continue nos 4 modos de ação em 60 FPS!",
+    factoryCta: "DESBLOQUEIE 130+ FASES NO ANDROID",
+    factoryBarCta: "DESBLOQUEIE 130+ FASES NO ANDROID",
     bossTitle: "REI GELEIA NEON",
     bossSub: "Carregue o laser arco-íris em 4 jogadas!",
     bossCharge: "SOBRECARGA",
@@ -349,9 +350,14 @@ var I18N = {
     bossCall3: "LASER 100%!",
     bossCall4: "REI DERROTADO!",
     bossWinTitle: "REI NEON DERROTADO!",
-    bossWinSub: "Enfrente o Rei Geleia Neon e 130 fases artesanais em 60 FPS!",
-    bossCta: "LUTAR CONTRA O REI",
-    bossBarCta: "ENFRENTAR NO APP",
+    bossWinSub: "Desbloqueie 130+ fases no Android e enfrente o Rei Geleia Neon em 60 FPS!",
+    bossCta: "DESBLOQUEIE 130+ FASES NO ANDROID",
+    bossBarCta: "DESBLOQUEIE 130+ FASES NO ANDROID",
+    lossBadge: "TEMPO ESGOTADO",
+    lossTitle: "QUASE LÁ! TENTE DE NOVO",
+    lossTitleLava: "O MAGMA SUBIU!",
+    lossSub: "Desbloqueie 130+ fases no Android, use boosters especiais e jogue com Pandi e Mel!",
+    lossCta: "DESBLOQUEIE 130+ FASES NO ANDROID",
     duelBtn: "⚔️ Desafiar Amigo",
     duelShareText: "Acabei de fazer {score} pts em Sweetry ({mode})! Consegue bater meu recorde?",
     duelCopied: "Link de desafio copiado!",
@@ -383,9 +389,9 @@ var I18N = {
     lavaCall2: "LOCK SHATTERED!",
     lavaCall3: "MAGMA FROZEN!",
     lavaWinTitle: "PANDI IS SAFE!",
-    lavaWinSub: "Play 130 levels, 8 magical worlds & 4 action modes in Sweetry!",
-    lavaCta: "FINISH RESCUE IN APP",
-    lavaBarCta: "PLAY ON GOOGLE PLAY",
+    lavaWinSub: "Unlock 130+ levels on Android, 8 magical worlds & 4 action modes in Sweetry!",
+    lavaCta: "UNLOCK 130+ LEVELS ON ANDROID",
+    lavaBarCta: "UNLOCK 130+ LEVELS ON ANDROID",
     factoryTitle: "CANDY FACTORY",
     factorySub: "Match 4 valves to cool the Candy Core!",
     factoryHeat: "HEAT",
@@ -399,9 +405,9 @@ var I18N = {
     factoryCall3: "WRENCH DROPPED!",
     factoryCall4: "CORE STABLE!",
     factoryWinTitle: "FACTORY SAVED!",
-    factoryWinSub: "Continue through 4 action modes & 130 handcrafted levels at 60 FPS!",
-    factoryCta: "CONTINUE IN APP",
-    factoryBarCta: "CONTINUE ON ANDROID",
+    factoryWinSub: "Unlock 130+ levels on Android across 4 action modes at 60 FPS!",
+    factoryCta: "UNLOCK 130+ LEVELS ON ANDROID",
+    factoryBarCta: "UNLOCK 130+ LEVELS ON ANDROID",
     bossTitle: "NEON JELLY KING",
     bossSub: "Charge the rainbow laser in 4 swaps!",
     bossCharge: "OVERDRIVE",
@@ -414,9 +420,14 @@ var I18N = {
     bossCall3: "LASER 100%!",
     bossCall4: "KING DEFEATED!",
     bossWinTitle: "NEON KING DEFEATED!",
-    bossWinSub: "Battle the Giant Neon Jelly King & 130 handcrafted levels at 60 FPS!",
-    bossCta: "BATTLE THE KING",
-    bossBarCta: "PLAY BOSS ON ANDROID",
+    bossWinSub: "Unlock 130+ levels on Android and battle the Giant Neon Jelly King at 60 FPS!",
+    bossCta: "UNLOCK 130+ LEVELS ON ANDROID",
+    bossBarCta: "UNLOCK 130+ LEVELS ON ANDROID",
+    lossBadge: "TIME'S UP",
+    lossTitle: "SO CLOSE! TRY AGAIN",
+    lossTitleLava: "MAGMA REACHED THE DECK!",
+    lossSub: "Unlock 130+ levels on Android with special boosters and keep playing with Pandi & Mel!",
+    lossCta: "UNLOCK 130+ LEVELS ON ANDROID",
     duelBtn: "⚔️ Challenge a Friend",
     duelShareText: "I scored {score} pts in Sweetry ({mode})! Can you beat my record?",
     duelCopied: "Duel link copied!",
@@ -448,9 +459,9 @@ var I18N = {
     lavaCall2: "¡CANDADO ROTO!",
     lavaCall3: "¡LAVA CONGELADA!",
     lavaWinTitle: "¡PANDI A SALVO!",
-    lavaWinSub: "¡Explora 130 niveles, 8 mundos y 4 modos de acción en Sweetry!",
-    lavaCta: "SALVAR A PANDI",
-    lavaBarCta: "JUGAR EN ANDROID",
+    lavaWinSub: "¡Desbloquea 130+ niveles en Android, 8 mundos y 4 modos de acción en Sweetry!",
+    lavaCta: "DESBLOQUEA 130+ NIVELES EN ANDROID",
+    lavaBarCta: "DESBLOQUEA 130+ NIVELES EN ANDROID",
     factoryTitle: "FÁBRICA DE DULCES",
     factorySub: "¡Combina 4 válvulas para enfriar el Núcleo Dulce!",
     factoryHeat: "CALOR",
@@ -464,9 +475,9 @@ var I18N = {
     factoryCall3: "¡LLAVE LISTA!",
     factoryCall4: "¡NÚCLEO ESTABLE!",
     factoryWinTitle: "¡FÁBRICA A SALVO!",
-    factoryWinSub: "¡Sigue en 4 modos de acción y 130 niveles artesanales a 60 FPS!",
-    factoryCta: "SEGUIR EN LA FÁBRICA",
-    factoryBarCta: "JUGAR EN GOOGLE PLAY",
+    factoryWinSub: "¡Desbloquea 130+ niveles en Android y sigue en 4 modos de acción a 60 FPS!",
+    factoryCta: "DESBLOQUEA 130+ NIVELES EN ANDROID",
+    factoryBarCta: "DESBLOQUEA 130+ NIVELES EN ANDROID",
     bossTitle: "REY GELATINA NEÓN",
     bossSub: "¡Carga el láser arcoíris en 4 jugadas!",
     bossCharge: "SOBRECARGA",
@@ -479,9 +490,14 @@ var I18N = {
     bossCall3: "¡LÁSER 100%!",
     bossCall4: "¡REY DERROTADO!",
     bossWinTitle: "¡REY NEÓN DERROTADO!",
-    bossWinSub: "¡Desafía al Rey Gelatina Neón y 130 niveles a 60 FPS!",
-    bossCta: "RETAR AL REY",
-    bossBarCta: "JUGAR EN ANDROID",
+    bossWinSub: "¡Desbloquea 130+ niveles en Android y desafía al Rey Gelatina Neón a 60 FPS!",
+    bossCta: "DESBLOQUEA 130+ NIVELES EN ANDROID",
+    bossBarCta: "DESBLOQUEA 130+ NIVELES EN ANDROID",
+    lossBadge: "TIEMPO AGOTADO",
+    lossTitle: "¡CASI LO LOGRAS!",
+    lossTitleLava: "¡EL MAGMA SUBIÓ!",
+    lossSub: "¡Desbloquea 130+ niveles en Android con potenciadores y sigue jugando con Pandi y Mel!",
+    lossCta: "DESBLOQUEA 130+ NIVELES EN ANDROID",
     duelBtn: "⚔️ Retar Amigo",
     duelShareText: "¡Hice {score} pts en Sweetry ({mode})! ¿Puedes superar mi récord?",
     duelCopied: "¡Enlace de reto copiado!",
@@ -722,18 +738,26 @@ function parseParams() {
 var PARAMS = parseParams();
 
 function buildStoreUrl(srcTag) {
-  var src = sanitizeCode(srcTag || PARAMS.utmSrc || "playable", /[^a-z0-9_-]/gi, 32) || "playable";
-  var med = CFG.isWeb ? "playable_web" : "playable_ad";
-  var camp = PARAMS.duel ? "sweetry_duel" : "sweetry_playable";
+  var src = sanitizeCode(srcTag || PARAMS.utmSrc || "web_demo", /[^a-z0-9_-]/gi, 32) || "web_demo";
+  var med = CFG.isWeb ? "cta" : "playable_ad";
+  var camp = PARAMS.duel ? "sweetry_duel" : "sweetry_1_0_17";
   var refParts = "utm_source=" + src + "&utm_medium=" + med + "&utm_campaign=" + camp;
   if (PARAMS.ref) refParts += "&utm_content=" + PARAMS.ref;
   return CFG.storeBase + "&referrer=" + encodeURIComponent(refParts);
 }
 
+function buildPostGameStoreUrl(isLoss) {
+  var refParts = "utm_source=web_play&utm_medium=post_game&utm_campaign=playable_cta";
+  var tag = (isLoss ? "timeout" : "win") + (PARAMS.ref ? ("_" + PARAMS.ref) : "");
+  refParts += "&utm_content=" + tag;
+  return CFG.storeBase + "&referrer=" + encodeURIComponent(refParts);
+}
 
-function triggerStoreCTA(srcTag) {
+function triggerStoreCTA(srcTag, isPostGame, isLoss) {
   playWinFanfare();
-  var u = buildStoreUrl(srcTag || state.utmSrc || "web_play");
+  var u = isPostGame
+    ? buildPostGameStoreUrl(isLoss)
+    : (CFG.isWeb && !PARAMS.duel ? "https://sweetrygame.github.io/?go=play&src=" + encodeURIComponent(srcTag || "web_demo") : buildStoreUrl(srcTag || state.utmSrc || "web_demo"));
   try { window.open(u, "_blank", "noopener"); } catch (e) { location.href = u; }
 }
 
@@ -758,6 +782,7 @@ var state = {
   hitstop: 0,
   busy: false,
   won: false,
+  lost: false,
   winTimer: 0,
   modalShown: false,
   lavaLevel: 0.72,      // 0..1 rising height from bottom of cavern
@@ -995,6 +1020,7 @@ function resetMode(modeName) {
   state.hitstop = 0;
   state.busy = false;
   state.won = false;
+  state.lost = false;
   state.winTimer = 0;
   state.modalShown = false;
   state.lavaLevel = 0.54;
@@ -2085,27 +2111,46 @@ function updateDOMCopy() {
   }
 }
 
-function openEndModal() {
+function triggerLossTimeout() {
+  if (state.won || state.lost || state.modalShown) return;
+  state.lost = true;
+  state.busy = true;
+  state.elapsedSec = (performance.now() - state.startTime) / 1000;
+  openEndModal(true);
+}
+
+function openEndModal(isLoss) {
   if (state.modalShown) return;
   state.modalShown = true;
+  var lossMode = !!isLoss || !!state.lost;
   document.getElementById("m-logo").src = ASSET_DATA.logo;
-  document.getElementById("m-mascot").src = ASSET_DATA.pandiCheer;
-  document.getElementById("m-s1").src = ASSET_DATA.star;
-  document.getElementById("m-s2").src = ASSET_DATA.star;
-  document.getElementById("m-s3").src = ASSET_DATA.star;
+  document.getElementById("m-mascot").src = lossMode ? ASSET_DATA.pandiPanic : ASSET_DATA.pandiCheer;
+  ["m-s1", "m-s2", "m-s3"].forEach(function(id){
+    var el = document.getElementById(id);
+    el.src = ASSET_DATA.star;
+    el.style.opacity = lossMode ? "0.25" : "1";
+  });
 
   var badge = document.getElementById("m-badge");
-  var beatDuel = !!(PARAMS.duel && (state.score >= PARAMS.duel.score || PARAMS.duel.score === 0));
-  badge.textContent = beatDuel ? "⚔️ " + T("duelWon") : T("badgeDone");
+  var beatDuel = !lossMode && !!(PARAMS.duel && (state.score >= PARAMS.duel.score || PARAMS.duel.score === 0));
+  badge.textContent = lossMode ? T("lossBadge") : (beatDuel ? "⚔️ " + T("duelWon") : T("badgeDone"));
   badge.classList.toggle("duel-win", beatDuel);
 
-  document.getElementById("m-title").textContent = state.mode === "lava" ? T("lavaWinTitle") : (state.mode === "boss" ? T("bossWinTitle") : T("factoryWinTitle"));
-  document.getElementById("m-sub").textContent = state.mode === "lava" ? T("lavaWinSub") : (state.mode === "boss" ? T("bossWinSub") : T("factoryWinSub"));
+  document.getElementById("m-title").textContent = lossMode
+    ? (state.mode === "lava" ? T("lossTitleLava") : T("lossTitle"))
+    : (state.mode === "lava" ? T("lavaWinTitle") : (state.mode === "boss" ? T("bossWinTitle") : T("factoryWinTitle")));
+  document.getElementById("m-sub").textContent = lossMode
+    ? T("lossSub")
+    : (state.mode === "lava" ? T("lavaWinSub") : (state.mode === "boss" ? T("bossWinSub") : T("factoryWinSub")));
   document.getElementById("m-score").textContent = String(state.score);
   document.getElementById("m-score-k").textContent = T("scoreLbl");
   document.getElementById("m-time").textContent = state.elapsedSec.toFixed(1) + "s";
   document.getElementById("m-time-k").textContent = T("timeLbl");
-  document.getElementById("m-cta").textContent = state.mode === "lava" ? T("lavaCta") : (state.mode === "boss" ? T("bossCta") : T("factoryCta"));
+  var mCtaEl = document.getElementById("m-cta");
+  mCtaEl.textContent = lossMode
+    ? T("lossCta")
+    : (state.mode === "lava" ? T("lavaCta") : (state.mode === "boss" ? T("bossCta") : T("factoryCta")));
+  mCtaEl.setAttribute("href", buildPostGameStoreUrl(lossMode));
   document.getElementById("m-replay").textContent = T("replay");
   var duelBtn = document.getElementById("m-duel");
   var waLink = document.getElementById("m-wa");
@@ -2143,8 +2188,12 @@ function step(dt) {
   state.shake = Math.max(0, state.shake - dt * 36);
   state.flash = Math.max(0, state.flash - dt * 1.4);
 
-  if (state.mode === "lava" && !state.won) {
-    state.lavaLevel = Math.min(0.84, state.lavaLevel + dt * 0.012);
+  if (state.mode === "lava" && !state.won && !state.lost) {
+    state.lavaLevel = Math.min(1.0, state.lavaLevel + dt * 0.013);
+    if (state.lavaLevel >= 1.0) triggerLossTimeout();
+  }
+  if ((state.mode === "factory" || state.mode === "boss") && !state.won && !state.lost) {
+    if ((performance.now() - state.startTime) >= 45000) triggerLossTimeout();
   }
   if (state.mode === "boss") {
     state.bossHurtTimer = Math.max(0, state.bossHurtTimer - dt);
@@ -2254,8 +2303,8 @@ document.getElementById("btn-mute").addEventListener("click", function(){
   muted = !muted;
   updateDOMCopy();
 });
-document.getElementById("bot-cta-btn").addEventListener("click", function(){ triggerStoreCTA(); });
-document.getElementById("m-cta").addEventListener("click", function(){ triggerStoreCTA(); });
+document.getElementById("bot-cta-btn").addEventListener("click", function(){ triggerStoreCTA("web_demo", false, false); });
+document.getElementById("m-cta").addEventListener("click", function(){ playWinFanfare(); });
 document.getElementById("m-replay").addEventListener("click", function(){ resetMode(state.mode); });
 var duelShareBtn = document.getElementById("m-duel");
 if (duelShareBtn) {
@@ -2309,6 +2358,8 @@ window.SWEETRY_PLAYABLE = {
   switchMode: resetMode,
   setLang: function(l){ state.lang = I18N[l] ? l : "en"; updateDOMCopy(); },
   openModalNow: openEndModal,
+  triggerLossTimeout: triggerLossTimeout,
+  buildPostGameStoreUrl: buildPostGameStoreUrl,
   getDuelShareUrl: buildDuelShareUrl
 };
 
