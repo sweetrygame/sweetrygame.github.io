@@ -60,6 +60,14 @@
       "changed_vs_store": 135,
       "download_bytes": 7081563,
       "created": "2026-12-28T06:32:16Z"
+    },
+    "21": {
+      "version": "1.0.19-ota1",
+      "files_url": "https://sweetrygame.github.io/ota/1.0.19-ota1.json",
+      "files": 312,
+      "changed_vs_store": 3,
+      "download_bytes": 2426485,
+      "created": "2026-12-31T19:09:07Z"
     }
   }
 }
