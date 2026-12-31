@@ -1,0 +1,203 @@
+/* Totais de uso. Sem rede, identificação, texto livre ou gravação antes dos Termos.
+   Quem liga o módulo injeta o estado do aplicativo e a fila de eventos já existente. */
+(function (root) {
+  'use strict';
+  const KEY='dv_medidas_v1', RANGES=['16_40','41_80','81_130'], MINS=[1,5,15,22,30];
+  const nomes=Object.freeze([
+    'play_day','video_day','play_min', ...MINS.map(m=>'min_'+m),
+    'first_le3','first_le10','first_gt10','boot_le3','boot_le5','boot_gt5',
+    'fps_lt30','fps_30_49','fps_ge50','invite_menu','invite_sent','invite_open','notice_open',
+    ...Array.from({length:15},(_,i)=>'lv'+(i+1)+'_exit'),
+    ...RANGES.flatMap(r=>['start','win','lose','exit'].map(ev=>'lv'+r+'_'+ev))
+  ]);
+  const permitidos=new Set(nomes);
+
+  function create(o) {
+    const wall=o.now || Date.now, clock=o.clock || (()=>performance.now());
+    const pausas=new Set();
+    let dia, fmt, ultimo, ate=-1, inicio=null, fase=null, bootFeito=false, amostra=null;
+    let bloqueado=false, ultimoSalvo=0;
+    // Só depois do aceite, enquanto o Android confirma a versão. Sem fila persistida.
+    let bootPendente=null, primeiraPendente=null;
+    function descartar(){ inicio=null; bootPendente=null; primeiraPendente=null; }
+
+    function ligado() {
+      return !bloqueado && o.native===true && o.release()===true && o.accepted()===true;
+    }
+    function parar() { ultimo=null; ate=-1; amostra=null; }
+    function proteger(fn, duranteEspera) {
+      return (...args)=>{
+        try {
+          if(!ligado()){
+            if(!bloqueado && o.native===true && o.aguardando?.()===true && o.accepted()===true){
+              duranteEspera?.(...args);
+              return;
+            }
+            parar(); descartar(); fase=null; pausas.clear(); return;
+          }
+          fn(...args);
+        } catch (_) {
+          // Não deixar erro de armazenamento, relógio ou fila interferir na partida.
+          bloqueado=true; parar(); descartar();
+        }
+      };
+    }
+    function contar(nome) { if(permitidos.has(nome) && ligado()) o.hit(nome); }
+
+    // Fuso igual ao de count_events. Sem subtrair uma constante fixa do fuso do celular.
+    function brasilia(ms) {
+      if(!fmt) fmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',
+        year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+      const p={};
+      for(const campo of fmt.formatToParts(ms)) p[campo.type]=campo.value;
+      return {data:p.year+p.month+p.day,desdeMeiaNoite:((+p.hour*60 + +p.minute)*60 + +p.second)*1000 + ms%1000};
+    }
+    function carregar() {
+      const s=JSON.parse(o.store.getItem(KEY)||'null');
+      if(!s) return;
+      if(!/^\d{8}$/.test(s.data) || !Number.isFinite(s.ms) || s.ms<0 || s.ms>86400000) throw Error();
+      dia={data:s.data,ms:s.ms,jogou:s.jogou===true,video:s.video===true,fps:s.fps===true};
+    }
+    function gravar() {
+      o.store.setItem(KEY,JSON.stringify(dia));
+      ultimoSalvo=dia.ms;
+    }
+    function jogou() {
+      if(dia.jogou) return;
+      dia.jogou=true; gravar(); contar('play_day');
+    }
+    function somar(ms) {
+      if(ms<=0) return;
+      jogou();
+      const antes=Math.floor(dia.ms/60000);
+      dia.ms+=ms;
+      const depois=Math.floor(dia.ms/60000);
+      if(depois>antes || dia.ms-ultimoSalvo>=10000) gravar();
+      if(depois>antes){
+        contar('play_min');
+        if(MINS.includes(depois)) contar('min_'+depois);
+      }
+    }
+    function atualizar() {
+      const t=clock(), agora=wall(), br=brasilia(agora);
+      if(!dia) carregar();
+      // Uma volta no relógio não pode reiniciar o limite diário.
+      if(dia && br.data<dia.data){ parar(); inicio=null; return false; }
+      if(!dia || br.data!==dia.data){
+        dia={data:br.data,ms:0,jogou:false,video:false,fps:false};
+        ultimoSalvo=0; amostra=null;
+      }
+      if(ultimo && !pausas.size){
+        const dur=t-ultimo.t;
+        if(dur<0 || dur>5000 || Math.abs(agora-ultimo.agora-dur)>2000){
+          // WebView suspensa sem evento de pausa ou ajuste do relógio.
+          parar(); inicio=null;
+        } else {
+          // Não atribuir a hoje os segundos da véspera. Só conta até 30 s sem gesto.
+          const ms=Math.min(t,ate)-Math.max(ultimo.t,t-br.desdeMeiaNoite);
+          somar(ms);
+        }
+      }
+      ultimo={t,agora};
+      return true;
+    }
+
+    function medirQuadros() {
+      if(!o.raf || dia.fps || amostra) return;
+      const am=amostra={inicio:clock(),n:0};
+      am.ultimo=am.inicio;
+      const fechar=proteger((decorrido)=>{
+        if(!atualizar() || dia.fps) return;
+        const fps=1000*am.n/decorrido;
+        dia.fps=true; gravar();
+        contar(fps<30?'fps_lt30':fps<50?'fps_30_49':'fps_ge50');
+      });
+      // Sem ler localStorage a cada quadro. O tick e o fechamento testam o aceite.
+      const quadro=()=>{
+        if(amostra!==am) return;
+        const t=clock();
+        if(t>ate || pausas.size || t-am.ultimo>1000){ amostra=null; return; }
+        am.ultimo=t;
+        am.n++;
+        const decorrido=t-am.inicio;
+        if(decorrido<5000){ o.raf(quadro); return; }
+        amostra=null;
+        fechar(decorrido);
+      };
+      o.raf(quadro);
+    }
+    function contarPrimeira(d){ if(d>=0) contar(d<=3000?'first_le3':d<=10000?'first_le10':'first_gt10'); }
+    const acao=proteger(tipo=>{
+      if(pausas.size || !['board','swap','arcade'].includes(tipo) || !atualizar()) return;
+      jogou();
+      ate=ultimo.t+30000;
+      if(tipo==='swap' && inicio!==null){
+        const d=ultimo.t-inicio; inicio=null;
+        contarPrimeira(d);
+      }
+      if(tipo!=='arcade') medirQuadros();
+    },tipo=>{
+      if(tipo==='swap' && !pausas.size && inicio!==null && primeiraPendente===null){
+        primeiraPendente=clock()-inicio; inicio=null;
+      }
+    });
+    function pausa(motivo,ativa){
+      if(!['app','video','modal','tela'].includes(motivo)) return;
+      if(ativa){
+        if(ultimo && atualizar() && dia.ms!==ultimoSalvo) gravar();
+        pausas.add(motivo); parar(); descartar();
+      } else pausas.delete(motivo);
+    }
+    const pausar=proteger(pausa,pausa);
+    const nivel=proteger((ev,id,inedita)=>{
+      const m=typeof id==='string' && /^L([1-9]\d{0,2})$/.exec(id);
+      if(!m || +m[1]>130 || !['level_start','level_win','level_lose','exit'].includes(ev)) return;
+      if(ev==='exit') descartar();
+      const n=+m[1], acao=ev==='exit'?'exit':ev.slice(6);
+      if(acao==='start') fase=n;
+      else {
+        if(fase!==n) return;
+        fase=null;
+        if(ultimo && atualizar() && dia.ms!==ultimoSalvo) gravar();
+        parar();
+      }
+      if(inedita!==true) return; // segue a mesma regra de replays do funil inicial
+      if(n<=15){ if(acao==='exit') contar('lv'+n+'_exit'); return; }
+      contar('lv'+RANGES[n<=40?0:n<=80?1:2]+'_'+acao);
+    },ev=>{ if(ev==='exit') descartar(); });
+    function jogar(){ if(!pausas.size && inicio===null && primeiraPendente===null) inicio=clock(); }
+    function podeAbrir(ms){
+      return !bootFeito && Number.isFinite(ms) && ms>=0 && !pausas.has('app') && !pausas.has('video');
+    }
+    function registrarAbertura(ms){
+      if(!podeAbrir(ms)) return;
+      bootFeito=true; contar(ms<=3000?'boot_le3':ms<=5000?'boot_le5':'boot_gt5');
+    }
+    return Object.freeze({
+      jogar:proteger(jogar,jogar),
+      abertura:proteger(registrarAbertura,ms=>{
+        if(bootPendente===null && podeAbrir(ms)) bootPendente=ms;
+      }),
+      confirmarVersao:proteger(()=>{
+        // Preservar o começo se a resposta chegar entre Jogar e a primeira troca.
+        const boot=bootPendente, primeira=primeiraPendente;
+        bootPendente=primeiraPendente=null;
+        if(boot!==null) registrarAbertura(boot);
+        if(primeira!==null && !pausas.size) contarPrimeira(primeira);
+      }),
+      acao, pausar, nivel,
+      tick:proteger(()=>{ if(ultimo && !pausas.size && ultimo.t<ate) atualizar(); }),
+      video:proteger(()=>{
+        if(!atualizar() || dia.video) return;
+        jogou(); dia.video=true; gravar(); contar('video_day');
+      }),
+      conviteMenu:proteger(()=>contar('invite_menu')),
+      conviteEnviado:proteger(confirmado=>{ if(confirmado===true) contar('invite_sent'); }),
+      conviteAberto:proteger(()=>contar('invite_open')),
+      avisoAberto:proteger(()=>contar('notice_open'))
+    });
+  }
+  const api=Object.freeze({create,nomes});
+  if(typeof module==='object' && module.exports) module.exports=api;
+  else root.DV_MEDIDAS=api;
+})(typeof window!=='undefined'?window:globalThis);
